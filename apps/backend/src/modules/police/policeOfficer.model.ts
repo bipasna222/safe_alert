@@ -1,6 +1,6 @@
 import { Schema, model, type HydratedDocument, type Types } from 'mongoose';
 import { UserModel } from '../users/user.model.js';
-import { POLICE_ROLES } from '../users/user.constants.js';
+import { POLICE_ROLES, type UserRole } from '../users/user.constants.js';
 import { pointSchema, type GeoPoint } from '../common/geojson.schema.js';
 import { jsonTransformPlugin } from '../common/plugins.js';
 
@@ -19,6 +19,8 @@ export type DutyStatus = (typeof DUTY_STATUSES)[number];
 
 export interface IPoliceOfficer {
   user: Types.ObjectId;
+  /** Copy of the user's police role, set by the model; lets queues filter officers without a join. */
+  staffRole: UserRole;
   stationIds: Types.ObjectId[];
   badgeNumber: string;
   rank?: string;
@@ -34,6 +36,7 @@ export type PoliceOfficerDocument = HydratedDocument<IPoliceOfficer>;
 const policeOfficerSchema = new Schema<IPoliceOfficer>(
   {
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    staffRole: { type: String, enum: POLICE_ROLES },
     stationIds: {
       type: [{ type: Schema.Types.ObjectId, ref: 'PoliceStation' }],
       validate: [
@@ -65,7 +68,7 @@ const policeOfficerSchema = new Schema<IPoliceOfficer>(
 
 policeOfficerSchema.index({ user: 1 }, { unique: true });
 policeOfficerSchema.index({ badgeNumber: 1 }, { unique: true });
-policeOfficerSchema.index({ stationIds: 1, dutyStatus: 1 }); // "who is on duty at station X"
+policeOfficerSchema.index({ stationIds: 1, staffRole: 1, dutyStatus: 1 }); // "who is on duty at station X"
 policeOfficerSchema.index({ lastLocation: '2dsphere' });
 
 policeOfficerSchema.pre('validate', async function () {
@@ -81,6 +84,7 @@ policeOfficerSchema.pre('validate', async function () {
     if (!user) this.invalidate('user', 'user does not exist');
     else if (!POLICE_ROLES.includes(user.role))
       this.invalidate('user', 'user must hold a police role');
+    else this.staffRole = user.role;
   }
 });
 
