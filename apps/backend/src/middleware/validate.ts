@@ -44,7 +44,12 @@ export function validate(schemas: RequestSchemas): RequestHandler {
         validated[location] = result.data;
       } else {
         for (const issue of result.error.issues) {
-          problems.push({ location, path: issue.path.join('.'), message: issue.message, code: issue.code });
+          problems.push({
+            location,
+            path: issue.path.join('.'),
+            message: issue.message,
+            code: issue.code,
+          });
         }
       }
     }

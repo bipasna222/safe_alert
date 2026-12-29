@@ -36,7 +36,12 @@ export const NOTIFICATION_CHANNELS = ['push', 'socket', 'in_app', 'sms'] as cons
 export const NOTIFICATION_PRIORITIES = ['critical', 'high', 'normal'] as const;
 export const NOTIFICATION_AUDIENCES = ['inside_zone', 'outside_zone', 'not_applicable'] as const;
 export const DELIVERY_STATUSES = ['queued', 'sent', 'delivered', 'failed', 'dropped'] as const;
-export const RELATED_MODELS = ['DisasterReport', 'PoliceCase', 'AffectedArea', 'Assignment'] as const;
+export const RELATED_MODELS = [
+  'DisasterReport',
+  'PoliceCase',
+  'AffectedArea',
+  'Assignment',
+] as const;
 
 export interface INotification {
   user: Types.ObjectId;
@@ -98,24 +103,37 @@ const notificationSchema = new Schema<INotification>(
 
 notificationSchema.index({ user: 1, createdAt: -1 }); // inbox
 notificationSchema.index({ user: 1, readAt: 1, createdAt: -1 }); // unread badge
-notificationSchema.index({ dedupeKey: 1 }, { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } });
+notificationSchema.index(
+  { dedupeKey: 1 },
+  { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } },
+);
 notificationSchema.index({ status: 1, createdAt: 1 }); // retry sweeper for queued/failed
 notificationSchema.index({ 'related.model': 1, 'related.id': 1, audience: 1, status: 1 }); // delivery stats per zone/alert
-notificationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0, partialFilterExpression: { expiresAt: { $type: 'date' } } });
+notificationSchema.index(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0, partialFilterExpression: { expiresAt: { $type: 'date' } } },
+);
 
 notificationSchema.pre('validate', function () {
   const isAlert = ALERT_NOTIFICATION_TYPES.includes(this.type);
   if (isAlert && this.audience === 'not_applicable') {
-    this.invalidate('audience', 'alert notifications must record whether the user was inside or outside the zone');
+    this.invalidate(
+      'audience',
+      'alert notifications must record whether the user was inside or outside the zone',
+    );
   }
   if (!isAlert && this.audience !== 'not_applicable') {
     this.invalidate('audience', 'audience applies only to alert notifications');
   }
   // Critical priority is reserved for people inside an approved danger zone (SRS §7.2).
   if (this.priority === 'critical' && this.audience !== 'inside_zone') {
-    this.invalidate('priority', 'critical priority is reserved for users inside an approved danger zone');
+    this.invalidate(
+      'priority',
+      'critical priority is reserved for users inside an approved danger zone',
+    );
   }
-  if (isAlert && !this.related) this.invalidate('related', 'alert notifications must reference their affected area');
+  if (isAlert && !this.related)
+    this.invalidate('related', 'alert notifications must reference their affected area');
 });
 
 jsonTransformPlugin(notificationSchema);

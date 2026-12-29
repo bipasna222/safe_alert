@@ -25,7 +25,12 @@ describe('role provisioning (separation of duties)', () => {
   });
 
   it('citizens, verifiers, dispatchers and officers cannot provision anyone', () => {
-    for (const actor of ['citizen', 'government_verifier', 'dispatcher', 'police_officer'] as const) {
+    for (const actor of [
+      'citizen',
+      'government_verifier',
+      'dispatcher',
+      'police_officer',
+    ] as const) {
       expect(provisionableRoles(actor)).toEqual([]);
     }
   });
@@ -58,7 +63,9 @@ describe('state machines', () => {
 
   it('an affected area cannot skip approval', () => {
     expect(canTransition(AREA_TRANSITIONS, 'draft', 'approved')).toBe(false);
-    expect(() => assertTransition(AREA_TRANSITIONS, 'draft', 'approved', 'Affected area')).toThrow(ConflictError);
+    expect(() => assertTransition(AREA_TRANSITIONS, 'draft', 'approved', 'Affected area')).toThrow(
+      ConflictError,
+    );
   });
 
   it('a no-op transition is always allowed', () => {

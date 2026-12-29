@@ -18,10 +18,14 @@ export function assertTransition<S extends string>(
   entity: string,
 ): void {
   if (!canTransition(map, from, to)) {
-    throw new ConflictError(`${entity} cannot move from "${from}" to "${to}"`, 'INVALID_TRANSITION', {
-      from,
-      to,
-      allowed: [...(map[from] ?? [])],
-    });
+    throw new ConflictError(
+      `${entity} cannot move from "${from}" to "${to}"`,
+      'INVALID_TRANSITION',
+      {
+        from,
+        to,
+        allowed: [...(map[from] ?? [])],
+      },
+    );
   }
 }

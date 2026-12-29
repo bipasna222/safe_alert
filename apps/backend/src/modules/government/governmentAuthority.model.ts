@@ -56,9 +56,13 @@ governmentAuthoritySchema.pre('validate', async function () {
   if (!this.isNew && !this.isModified('user')) return;
   const user = await UserModel.findById(this.user).select('orgType').lean();
   if (!user) this.invalidate('user', 'user does not exist');
-  else if (user.orgType !== 'government') this.invalidate('user', 'user must belong to the government organisation');
+  else if (user.orgType !== 'government')
+    this.invalidate('user', 'user must belong to the government organisation');
 });
 
 jsonTransformPlugin(governmentAuthoritySchema);
 
-export const GovernmentAuthorityModel = model<IGovernmentAuthority>('GovernmentAuthority', governmentAuthoritySchema);
+export const GovernmentAuthorityModel = model<IGovernmentAuthority>(
+  'GovernmentAuthority',
+  governmentAuthoritySchema,
+);

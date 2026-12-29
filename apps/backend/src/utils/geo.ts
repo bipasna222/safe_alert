@@ -57,8 +57,10 @@ export function isWithinNepalBounds(position: Position): boolean {
 
 /** Validation for a Point's coordinates, including the Nepal sanity box. */
 export function checkPointCoordinates(value: unknown): string | null {
-  if (!isValidPosition(value)) return 'coordinates must be [longitude, latitude] within valid ranges';
-  if (!isWithinNepalBounds(value)) return 'coordinates are outside Nepal (is longitude/latitude swapped?)';
+  if (!isValidPosition(value))
+    return 'coordinates must be [longitude, latitude] within valid ranges';
+  if (!isWithinNepalBounds(value))
+    return 'coordinates are outside Nepal (is longitude/latitude swapped?)';
   return null;
 }
 
@@ -107,7 +109,8 @@ function pointInRing(point: Position, ring: Ring): boolean {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i] as Position;
     const [xj, yj] = ring[j] as Position;
-    const crosses = yi > point[1] !== yj > point[1] && point[0] < ((xj - xi) * (point[1] - yi)) / (yj - yi) + xi;
+    const crosses =
+      yi > point[1] !== yj > point[1] && point[0] < ((xj - xi) * (point[1] - yi)) / (yj - yi) + xi;
     if (crosses) inside = !inside;
   }
   return inside;
@@ -148,7 +151,11 @@ export interface GeometryCheck {
  */
 export function validatePolygonalGeometry(input: unknown): GeometryCheck {
   const errors: string[] = [];
-  const fail = (message: string): GeometryCheck => ({ valid: false, errors: [...errors, message], vertexCount: 0 });
+  const fail = (message: string): GeometryCheck => ({
+    valid: false,
+    errors: [...errors, message],
+    vertexCount: 0,
+  });
 
   if (typeof input !== 'object' || input === null) return fail('geometry must be an object');
   const geometry = input as { type?: unknown; coordinates?: unknown };
@@ -183,7 +190,7 @@ export function validatePolygonalGeometry(input: unknown): GeometryCheck {
         errors.push(`${label}: every position must be [longitude, latitude] within valid ranges`);
         return;
       }
-      const typedRing = positions as Ring;
+      const typedRing = positions;
       if (!typedRing.every(isWithinNepalBounds)) {
         errors.push(`${label}: contains positions outside Nepal`);
       }
@@ -257,7 +264,9 @@ export function validatePolygonalGeometry(input: unknown): GeometryCheck {
       const exterior = rings[0] as Ring;
       rings.slice(1).forEach((hole, holeIndex) => {
         if (!pointInRing(hole[0] as Position, exterior)) {
-          errors.push(`polygon ${polygonIndex}, hole ${holeIndex + 1}: is not inside the exterior ring`);
+          errors.push(
+            `polygon ${polygonIndex}, hole ${holeIndex + 1}: is not inside the exterior ring`,
+          );
         }
       });
     });
@@ -275,12 +284,17 @@ export function normalizeWinding(geometry: PolygonalGeometry): PolygonalGeometry
     polygon.map((ring, index) => {
       const counterClockwise = signedPlanarArea(ring) > 0;
       const wantCounterClockwise = index === 0;
-      return counterClockwise === wantCounterClockwise ? ring.map((p) => [...p] as Position) : [...ring].reverse().map((p) => [...p] as Position);
+      return counterClockwise === wantCounterClockwise
+        ? ring.map((p) => [...p] as Position)
+        : [...ring].reverse().map((p) => [...p] as Position);
     });
 
   return geometry.type === 'Polygon'
     ? { type: 'Polygon', coordinates: fixPolygon(geometry.coordinates as PolygonCoordinates) }
-    : { type: 'MultiPolygon', coordinates: (geometry.coordinates as MultiPolygonCoordinates).map(fixPolygon) };
+    : {
+        type: 'MultiPolygon',
+        coordinates: (geometry.coordinates as MultiPolygonCoordinates).map(fixPolygon),
+      };
 }
 
 /** Spherical ring area in km² (Chamberlain–Duquette); adequate at Nepal scale. */

@@ -1,5 +1,9 @@
 import { Schema, model, type HydratedDocument, type Types } from 'mongoose';
-import { polygonalGeometrySchema, polygonalGeometryValidator, toPlain } from '../common/geojson.schema.js';
+import {
+  polygonalGeometrySchema,
+  polygonalGeometryValidator,
+  toPlain,
+} from '../common/geojson.schema.js';
 import { jsonTransformPlugin, stateMachinePlugin } from '../common/plugins.js';
 import {
   MAX_ZONE_AREA_KM2,
@@ -34,7 +38,14 @@ import { DISASTER_CATEGORIES, type DisasterCategory } from '../reports/disasterR
  *   - at most one approved version per lineage exists at a time.
  */
 
-export const AREA_STATUSES = ['draft', 'pending_approval', 'approved', 'lifted', 'expired', 'superseded'] as const;
+export const AREA_STATUSES = [
+  'draft',
+  'pending_approval',
+  'approved',
+  'lifted',
+  'expired',
+  'superseded',
+] as const;
 export type AreaStatus = (typeof AREA_STATUSES)[number];
 
 export const AREA_TRANSITIONS: TransitionMap<AreaStatus> = {
@@ -87,7 +98,11 @@ const affectedAreaSchema = new Schema<IAffectedArea>(
     description: { type: String, trim: true, maxlength: 2000 },
     hazardType: { type: String, enum: DISASTER_CATEGORIES, required: true },
     severity: { type: String, enum: AREA_SEVERITIES, required: true },
-    geometry: { type: polygonalGeometrySchema, required: true, validate: polygonalGeometryValidator },
+    geometry: {
+      type: polygonalGeometrySchema,
+      required: true,
+      validate: polygonalGeometryValidator,
+    },
     areaKm2: { type: Number, min: 0 },
     status: { type: String, enum: AREA_STATUSES, default: 'draft' },
     lineage: { type: Schema.Types.ObjectId, immutable: true },
@@ -106,7 +121,10 @@ const affectedAreaSchema = new Schema<IAffectedArea>(
     evidenceReports: {
       type: [{ type: Schema.Types.ObjectId, ref: 'DisasterReport' }],
       default: [],
-      validate: { validator: (ids: unknown[]) => ids.length <= 100, message: 'at most 100 evidence reports' },
+      validate: {
+        validator: (ids: unknown[]) => ids.length <= 100,
+        message: 'at most 100 evidence reports',
+      },
     },
   },
   { timestamps: true, optimisticConcurrency: true },
@@ -114,22 +132,34 @@ const affectedAreaSchema = new Schema<IAffectedArea>(
 
 // Registered first so an illegal status jump is reported as INVALID_TRANSITION before any
 // field-level requirement of the target status.
-stateMachinePlugin(affectedAreaSchema, { path: 'status', transitions: AREA_TRANSITIONS, entity: 'Affected area' });
+stateMachinePlugin(affectedAreaSchema, {
+  path: 'status',
+  transitions: AREA_TRANSITIONS,
+  entity: 'Affected area',
+});
 
 affectedAreaSchema.index({ geometry: '2dsphere' });
 affectedAreaSchema.index({ status: 1, validUntil: 1 }); // public "active zones" + expiry sweeper
 affectedAreaSchema.index({ hazardType: 1, status: 1, createdAt: -1 });
 affectedAreaSchema.index({ lineage: 1, version: -1 }, { unique: true });
 // Database-level guarantee: a lineage never has two approved (live) versions at once.
-affectedAreaSchema.index({ lineage: 1 }, { unique: true, partialFilterExpression: { status: 'approved' }, name: 'one_approved_per_lineage' });
+affectedAreaSchema.index(
+  { lineage: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: 'approved' },
+    name: 'one_approved_per_lineage',
+  },
+);
 affectedAreaSchema.index({ draftedBy: 1, status: 1, updatedAt: -1 });
 
 affectedAreaSchema.pre('validate', function () {
   const previousStatus = this.$locals.previousStatus as AreaStatus | undefined;
 
   if (this.isNew) {
-    if (this.status !== 'draft') this.invalidate('status', 'an affected area must be created as a draft');
-    if (!this.lineage) this.lineage = this._id as Types.ObjectId;
+    if (this.status !== 'draft')
+      this.invalidate('status', 'an affected area must be created as a draft');
+    if (!this.lineage) this.lineage = this._id;
   }
 
   // Geometry may only change while the area is (or is being created as) a draft.
@@ -138,20 +168,32 @@ affectedAreaSchema.pre('validate', function () {
   if (this.isModified('geometry')) {
     const geometry = toPlain(this.geometry) as PolygonalGeometry;
     if (!this.isNew && this.status !== 'draft') {
-      this.invalidate('geometry', 'geometry can only be edited while the area is a draft; create a new version instead');
+      this.invalidate(
+        'geometry',
+        'geometry can only be edited while the area is a draft; create a new version instead',
+      );
     } else if (validatePolygonalGeometry(geometry).valid) {
       this.geometry = normalizeWinding(geometry);
       this.areaKm2 = Math.round(geodesicAreaKm2(this.geometry) * 1000) / 1000;
     }
   }
-  if (typeof this.areaKm2 === 'number' && (this.areaKm2 < MIN_ZONE_AREA_KM2 || this.areaKm2 > MAX_ZONE_AREA_KM2)) {
-    this.invalidate('geometry', `area ${this.areaKm2} km² is outside the allowed range ${MIN_ZONE_AREA_KM2}–${MAX_ZONE_AREA_KM2} km²`);
+  if (
+    typeof this.areaKm2 === 'number' &&
+    (this.areaKm2 < MIN_ZONE_AREA_KM2 || this.areaKm2 > MAX_ZONE_AREA_KM2)
+  ) {
+    this.invalidate(
+      'geometry',
+      `area ${this.areaKm2} km² is outside the allowed range ${MIN_ZONE_AREA_KM2}–${MAX_ZONE_AREA_KM2} km²`,
+    );
   }
 
   // Validity window is mandatory from submission onwards.
   if (this.status !== 'draft') {
     if (!this.validFrom || !this.validUntil) {
-      this.invalidate('validUntil', 'validFrom and validUntil are required once an area is submitted');
+      this.invalidate(
+        'validUntil',
+        'validFrom and validUntil are required once an area is submitted',
+      );
     } else if (this.validUntil <= this.validFrom) {
       this.invalidate('validUntil', 'validUntil must be after validFrom');
     }
@@ -163,7 +205,10 @@ affectedAreaSchema.pre('validate', function () {
     if (!this.approvedBy || !this.approvedAt) {
       this.invalidate('approvedBy', 'approvedBy and approvedAt are required for approved areas');
     } else if (String(this.approvedBy) === String(this.draftedBy)) {
-      this.invalidate('approvedBy', 'separation of duties: the drafter cannot approve their own area');
+      this.invalidate(
+        'approvedBy',
+        'separation of duties: the drafter cannot approve their own area',
+      );
     }
   }
   if (this.status === 'draft' && previousStatus === 'pending_approval' && !this.returnComment) {
@@ -176,7 +221,11 @@ affectedAreaSchema.pre('validate', function () {
   // Once approved, the published parameters are frozen (a change = a new version).
   if (!this.isNew && previousStatus === 'approved' && this.status === 'approved') {
     for (const path of ['validFrom', 'validUntil', 'hazardType', 'severity'] as const) {
-      if (this.isModified(path)) this.invalidate(path, `${path} cannot be changed on an approved area; create a new version`);
+      if (this.isModified(path))
+        this.invalidate(
+          path,
+          `${path} cannot be changed on an approved area; create a new version`,
+        );
     }
   }
 });

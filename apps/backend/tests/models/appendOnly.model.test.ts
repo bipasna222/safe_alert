@@ -26,13 +26,19 @@ describe('AuditLog', () => {
 
   it('validates the action format and actor/target pairing', async () => {
     await expect(recordAudit({ action: 'Approve Zone' })).rejects.toThrow(/domain.verb/);
-    await expect(AuditLogModel.create({ action: 'zone.approve', actor: newId() })).rejects.toThrow(/actorRole/);
+    await expect(AuditLogModel.create({ action: 'zone.approve', actor: newId() })).rejects.toThrow(
+      /actorRole/,
+    );
   });
 
   it('refuses updates and deletes through Mongoose', async () => {
     const entry = await recordAudit({ action: 'staff.create' });
-    await expect(AuditLogModel.updateOne({ _id: entry._id }, { summary: 'tampered' })).rejects.toThrow(/append-only/);
-    await expect(AuditLogModel.findOneAndUpdate({ _id: entry._id }, { summary: 'x' })).rejects.toThrow(/append-only/);
+    await expect(
+      AuditLogModel.updateOne({ _id: entry._id }, { summary: 'tampered' }),
+    ).rejects.toThrow(/append-only/);
+    await expect(
+      AuditLogModel.findOneAndUpdate({ _id: entry._id }, { summary: 'x' }),
+    ).rejects.toThrow(/append-only/);
     await expect(AuditLogModel.deleteMany({})).rejects.toThrow(/append-only/);
     await expect(entry.deleteOne()).rejects.toThrow(/append-only/);
     entry.summary = 'tampered';
@@ -45,22 +51,51 @@ describe('CaseUpdate (timeline)', () => {
   it('stores status changes, notes and SOS location trail points', async () => {
     const officer = await createStaff('police_officer');
     const caseId = newId();
-    await CaseUpdateModel.create({ subjectType: 'PoliceCase', subjectId: caseId, type: 'status_change', fromStatus: 'assigned', toStatus: 'acknowledged', author: officer._id, authorRole: 'police_officer', visibility: 'reporter' });
-    await CaseUpdateModel.create({ subjectType: 'PoliceCase', subjectId: caseId, type: 'location_update', location: { type: 'Point', coordinates: [85.32, 27.7] }, accuracyMeters: 8 });
-    const timeline = await CaseUpdateModel.find({ subjectType: 'PoliceCase', subjectId: caseId }).sort({ createdAt: 1 });
+    await CaseUpdateModel.create({
+      subjectType: 'PoliceCase',
+      subjectId: caseId,
+      type: 'status_change',
+      fromStatus: 'assigned',
+      toStatus: 'acknowledged',
+      author: officer._id,
+      authorRole: 'police_officer',
+      visibility: 'reporter',
+    });
+    await CaseUpdateModel.create({
+      subjectType: 'PoliceCase',
+      subjectId: caseId,
+      type: 'location_update',
+      location: { type: 'Point', coordinates: [85.32, 27.7] },
+      accuracyMeters: 8,
+    });
+    const timeline = await CaseUpdateModel.find({
+      subjectType: 'PoliceCase',
+      subjectId: caseId,
+    }).sort({ createdAt: 1 });
     expect(timeline.map((entry) => entry.type)).toEqual(['status_change', 'location_update']);
   });
 
   it('validates entry-type requirements', async () => {
-    const base = { subjectType: 'DisasterReport', subjectId: newId() };
-    await expect(CaseUpdateModel.create({ ...base, type: 'status_change' })).rejects.toThrow(/fromStatus/);
+    const base = { subjectType: 'DisasterReport' as const, subjectId: newId() };
+    await expect(CaseUpdateModel.create({ ...base, type: 'status_change' })).rejects.toThrow(
+      /fromStatus/,
+    );
     await expect(CaseUpdateModel.create({ ...base, type: 'note' })).rejects.toThrow(/need text/);
-    await expect(CaseUpdateModel.create({ ...base, type: 'location_update' })).rejects.toThrow(/need a location/);
-    await expect(CaseUpdateModel.create({ ...base, type: 'note', note: 'x', subjectType: 'User' })).rejects.toThrow(/subjectType/);
+    await expect(CaseUpdateModel.create({ ...base, type: 'location_update' })).rejects.toThrow(
+      /need a location/,
+    );
+    await expect(
+      CaseUpdateModel.create({ ...base, type: 'note', note: 'x', subjectType: 'User' as never }),
+    ).rejects.toThrow(/subjectType/);
   });
 
   it('is append-only', async () => {
-    const entry = await CaseUpdateModel.create({ subjectType: 'PoliceCase', subjectId: newId(), type: 'note', note: 'Arrived on scene' });
+    const entry = await CaseUpdateModel.create({
+      subjectType: 'PoliceCase',
+      subjectId: newId(),
+      type: 'note',
+      note: 'Arrived on scene',
+    });
     await expect(CaseUpdateModel.updateMany({}, { note: 'edited' })).rejects.toThrow(/append-only/);
     await expect(CaseUpdateModel.deleteOne({ _id: entry._id })).rejects.toThrow(/append-only/);
   });
@@ -79,7 +114,10 @@ describe('Indexes', () => {
     for (const [modelName, fields] of Object.entries(expected)) {
       const indexes = await mongoose.model(modelName).collection.indexes();
       for (const field of fields) {
-        expect(indexes.some((index) => index.key[field] === '2dsphere'), `${modelName}.${field}`).toBe(true);
+        expect(
+          indexes.some((index) => index.key[field] === '2dsphere'),
+          `${modelName}.${field}`,
+        ).toBe(true);
       }
     }
   });

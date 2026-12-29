@@ -21,10 +21,18 @@ describe('User model', () => {
 
   it('requires a phone for citizens and an email for staff', async () => {
     await expect(
-      UserModel.create({ role: 'citizen', passwordHash: FAKE_BCRYPT_HASH, displayName: 'No Phone' }),
+      UserModel.create({
+        role: 'citizen',
+        passwordHash: FAKE_BCRYPT_HASH,
+        displayName: 'No Phone',
+      }),
     ).rejects.toThrow(/phone is required/);
     await expect(
-      UserModel.create({ role: 'police_admin', passwordHash: FAKE_BCRYPT_HASH, displayName: 'No Email' }),
+      UserModel.create({
+        role: 'police_admin',
+        passwordHash: FAKE_BCRYPT_HASH,
+        displayName: 'No Email',
+      }),
     ).rejects.toThrow(/email is required/);
   });
 
@@ -46,7 +54,9 @@ describe('User model', () => {
 
   it('prevents duplicate emails case-insensitively', async () => {
     await createStaff('government_admin', { email: 'Admin@Gov.np' });
-    await expect(createStaff('government_verifier', { email: 'admin@gov.np' })).rejects.toMatchObject({ code: 11000 });
+    await expect(
+      createStaff('government_verifier', { email: 'admin@gov.np' }),
+    ).rejects.toMatchObject({ code: 11000 });
   });
 
   it('allows many users without email/phone (partial unique index, not sparse)', async () => {
@@ -56,7 +66,9 @@ describe('User model', () => {
   });
 
   it('never returns the password hash or MFA secret by default or in JSON', async () => {
-    const created = await createStaff('government_admin', { mfa: { enabled: true, secretEncrypted: 'enc' } });
+    const created = await createStaff('government_admin', {
+      mfa: { enabled: true, secretEncrypted: 'enc' },
+    });
     const loaded = await UserModel.findById(created._id);
     const json = JSON.stringify(loaded);
     expect(json).not.toContain('passwordHash');
@@ -64,8 +76,17 @@ describe('User model', () => {
     expect(loaded?.toJSON()).toHaveProperty('id', String(created._id));
   });
 
+  it('neutralises NoSQL operator injection in filters (sanitizeFilter)', async () => {
+    await createCitizen();
+    // Simulates a raw `{ "phone": { "$ne": null } }` JSON body reaching a query by mistake.
+    const injected = JSON.parse('{"phone":{"$ne":null}}') as Record<string, unknown>;
+    expect(await UserModel.findOne(injected)).toBeNull();
+  });
+
   it('rejects a pseudonym or createdBy on the wrong account type', async () => {
-    await expect(createStaff('dispatcher', { pseudonym: 'Citizen-X' })).rejects.toThrow(/only citizens/);
+    await expect(createStaff('dispatcher', { pseudonym: 'Citizen-X' })).rejects.toThrow(
+      /only citizens/,
+    );
     const admin = await createStaff('government_admin');
     await expect(createCitizen({ createdBy: admin._id })).rejects.toThrow(/register themselves/);
   });

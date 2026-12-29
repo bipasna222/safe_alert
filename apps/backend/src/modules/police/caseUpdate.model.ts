@@ -78,7 +78,8 @@ caseUpdateSchema.pre('validate', function () {
   if (this.type === 'location_update' && !this.location) {
     this.invalidate('location', 'location_update entries need a location');
   }
-  if (this.author && !this.authorRole) this.invalidate('authorRole', 'authorRole is required when author is set');
+  if (this.author && !this.authorRole)
+    this.invalidate('authorRole', 'authorRole is required when author is set');
 });
 
 appendOnlyPlugin(caseUpdateSchema, 'Case update');

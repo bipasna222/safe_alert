@@ -28,7 +28,11 @@ describe('checkPointCoordinates', () => {
 
 describe('validatePolygonalGeometry', () => {
   it('accepts a simple square', () => {
-    expect(validatePolygonalGeometry(square())).toEqual({ valid: true, errors: [], vertexCount: 4 });
+    expect(validatePolygonalGeometry(square())).toEqual({
+      valid: true,
+      errors: [],
+      vertexCount: 4,
+    });
   });
 
   it('rejects an open ring', () => {
@@ -42,7 +46,15 @@ describe('validatePolygonalGeometry', () => {
   it('rejects a self-intersecting "bow-tie"', () => {
     const bowTie: PolygonalGeometry = {
       type: 'Polygon',
-      coordinates: [[[85.3, 27.7], [85.34, 27.74], [85.34, 27.7], [85.3, 27.74], [85.3, 27.7]]],
+      coordinates: [
+        [
+          [85.3, 27.7],
+          [85.34, 27.74],
+          [85.34, 27.7],
+          [85.3, 27.74],
+          [85.3, 27.7],
+        ],
+      ],
     };
     const result = validatePolygonalGeometry(bowTie);
     expect(result.valid).toBe(false);
@@ -52,7 +64,14 @@ describe('validatePolygonalGeometry', () => {
   it('rejects a degenerate (collinear, zero-area) ring', () => {
     const line: PolygonalGeometry = {
       type: 'Polygon',
-      coordinates: [[[85.3, 27.7], [85.32, 27.7], [85.34, 27.7], [85.3, 27.7]]],
+      coordinates: [
+        [
+          [85.3, 27.7],
+          [85.32, 27.7],
+          [85.34, 27.7],
+          [85.3, 27.7],
+        ],
+      ],
     };
     expect(validatePolygonalGeometry(line).errors.join()).toMatch(/zero area/);
   });
@@ -64,7 +83,9 @@ describe('validatePolygonalGeometry', () => {
   it('accepts a hole inside the exterior and rejects one outside it', () => {
     const outer = square(85.32, 27.7, 0.05).coordinates[0] as Position[];
     const innerHole = [...(square(85.32, 27.7, 0.01).coordinates[0] as Position[])].reverse();
-    expect(validatePolygonalGeometry({ type: 'Polygon', coordinates: [outer, innerHole] }).valid).toBe(true);
+    expect(
+      validatePolygonalGeometry({ type: 'Polygon', coordinates: [outer, innerHole] }).valid,
+    ).toBe(true);
 
     const farHole = square(85.6, 27.9, 0.01).coordinates[0] as Position[];
     const result = validatePolygonalGeometry({ type: 'Polygon', coordinates: [outer, farHole] });
@@ -74,9 +95,13 @@ describe('validatePolygonalGeometry', () => {
   it('accepts a MultiPolygon of disjoint parts and rejects overlapping parts', () => {
     const a = square(85.32, 27.7, 0.01).coordinates as Position[][];
     const b = square(85.4, 27.7, 0.01).coordinates as Position[][];
-    expect(validatePolygonalGeometry({ type: 'MultiPolygon', coordinates: [a, b] }).valid).toBe(true);
+    expect(validatePolygonalGeometry({ type: 'MultiPolygon', coordinates: [a, b] }).valid).toBe(
+      true,
+    );
     const overlapping = square(85.325, 27.7, 0.01).coordinates as Position[][];
-    expect(validatePolygonalGeometry({ type: 'MultiPolygon', coordinates: [a, overlapping] }).valid).toBe(false);
+    expect(
+      validatePolygonalGeometry({ type: 'MultiPolygon', coordinates: [a, overlapping] }).valid,
+    ).toBe(false);
   });
 
   it('enforces the vertex cap', () => {
@@ -86,7 +111,9 @@ describe('validatePolygonalGeometry', () => {
       return [85.32 + 0.05 * Math.cos(angle), 27.7 + 0.05 * Math.sin(angle)];
     });
     ring.push(ring[0]!);
-    expect(validatePolygonalGeometry({ type: 'Polygon', coordinates: [ring] }).errors.join()).toMatch(/maximum/);
+    expect(
+      validatePolygonalGeometry({ type: 'Polygon', coordinates: [ring] }).errors.join(),
+    ).toMatch(/maximum/);
   });
 
   it('rejects non-polygon input', () => {
@@ -123,7 +150,10 @@ describe('normalizeWinding', () => {
   it('makes the exterior counter-clockwise and holes clockwise', () => {
     const clockwiseOuter = [...(square(85.32, 27.7, 0.05).coordinates[0] as Position[])].reverse();
     const counterClockwiseHole = square(85.32, 27.7, 0.01).coordinates[0] as Position[];
-    const fixed = normalizeWinding({ type: 'Polygon', coordinates: [clockwiseOuter, counterClockwiseHole] });
+    const fixed = normalizeWinding({
+      type: 'Polygon',
+      coordinates: [clockwiseOuter, counterClockwiseHole],
+    });
     const [outer, hole] = fixed.coordinates as Position[][];
     expect(outer).toEqual(square(85.32, 27.7, 0.05).coordinates[0]);
     expect(hole).toEqual([...counterClockwiseHole].reverse());

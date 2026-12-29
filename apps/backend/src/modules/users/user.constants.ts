@@ -28,8 +28,12 @@ export const ROLE_ORG: Readonly<Record<UserRole, OrgType>> = {
 };
 
 export const STAFF_ROLES = USER_ROLES.filter((role) => role !== 'citizen') as readonly UserRole[];
-export const GOVERNMENT_ROLES = USER_ROLES.filter((role) => ROLE_ORG[role] === 'government') as readonly UserRole[];
-export const POLICE_ROLES = USER_ROLES.filter((role) => ROLE_ORG[role] === 'police') as readonly UserRole[];
+export const GOVERNMENT_ROLES = USER_ROLES.filter(
+  (role) => ROLE_ORG[role] === 'government',
+) as readonly UserRole[];
+export const POLICE_ROLES = USER_ROLES.filter(
+  (role) => ROLE_ORG[role] === 'police',
+) as readonly UserRole[];
 
 export const USER_STATUSES = ['active', 'disabled', 'suspended'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];

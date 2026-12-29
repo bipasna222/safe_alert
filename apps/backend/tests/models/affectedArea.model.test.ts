@@ -22,7 +22,10 @@ async function newDraft(overrides: Record<string, unknown> = {}) {
 
 describe('AffectedArea', () => {
   it('computes the area server-side and normalises winding', async () => {
-    const clockwise = { type: 'Polygon', coordinates: [[...(square().coordinates[0] as Position[])].reverse()] };
+    const clockwise = {
+      type: 'Polygon',
+      coordinates: [[...(square().coordinates[0] as Position[])].reverse()],
+    };
     const { area } = await newDraft({ geometry: clockwise, areaKm2: 999_999 });
     expect(area.areaKm2).toBeGreaterThan(17);
     expect(area.areaKm2).toBeLessThan(18);
@@ -31,14 +34,29 @@ describe('AffectedArea', () => {
   });
 
   it('rejects invalid polygons with a helpful message', async () => {
-    const bowTie = { type: 'Polygon', coordinates: [[[85.3, 27.7], [85.34, 27.74], [85.34, 27.7], [85.3, 27.74], [85.3, 27.7]]] };
+    const bowTie = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [85.3, 27.7],
+          [85.34, 27.74],
+          [85.34, 27.7],
+          [85.3, 27.74],
+          [85.3, 27.7],
+        ],
+      ],
+    };
     await expect(newDraft({ geometry: bowTie })).rejects.toThrow(/self-intersection/);
-    await expect(newDraft({ geometry: { type: 'Point', coordinates: [85.3, 27.7] } })).rejects.toThrow(/geometry/);
+    await expect(
+      newDraft({ geometry: { type: 'Point', coordinates: [85.3, 27.7] } }),
+    ).rejects.toThrow(/geometry/);
   });
 
   it('must be created as a draft (no shortcut to approved)', async () => {
     const approver = await createStaff('government_admin');
-    await expect(newDraft({ status: 'approved', approvedBy: approver._id, approvedAt: new Date() })).rejects.toThrow(/created as a draft/);
+    await expect(
+      newDraft({ status: 'approved', approvedBy: approver._id, approvedAt: new Date() }),
+    ).rejects.toThrow(/created as a draft/);
   });
 
   it('cannot skip pending_approval', async () => {
@@ -70,7 +88,11 @@ describe('AffectedArea', () => {
 
   it('requires a comment when an approver returns the area to draft', async () => {
     const { area } = await newDraft();
-    Object.assign(area, { status: 'pending_approval', validFrom: new Date(), validUntil: new Date(Date.now() + 3600_000) });
+    Object.assign(area, {
+      status: 'pending_approval',
+      validFrom: new Date(),
+      validUntil: new Date(Date.now() + 3600_000),
+    });
     await area.save();
     const reloaded = (await AffectedAreaModel.findById(area._id))!;
     reloaded.status = 'draft';
@@ -103,7 +125,11 @@ describe('AffectedArea', () => {
       version: 2,
       supersedes: area._id,
     });
-    Object.assign(v2, { status: 'pending_approval', validFrom: new Date(), validUntil: new Date(Date.now() + 3600_000) });
+    Object.assign(v2, {
+      status: 'pending_approval',
+      validFrom: new Date(),
+      validUntil: new Date(Date.now() + 3600_000),
+    });
     await v2.save();
     Object.assign(v2, { status: 'approved', approvedBy: approver._id, approvedAt: new Date() });
     await expect(v2.save()).rejects.toMatchObject({ code: 11000 });
@@ -113,7 +139,11 @@ describe('AffectedArea', () => {
     v1.status = 'superseded';
     await v1.save();
     const v2Reloaded = (await AffectedAreaModel.findById(v2._id))!;
-    Object.assign(v2Reloaded, { status: 'approved', approvedBy: approver._id, approvedAt: new Date() });
+    Object.assign(v2Reloaded, {
+      status: 'approved',
+      approvedBy: approver._id,
+      approvedAt: new Date(),
+    });
     await expect(v2Reloaded.save()).resolves.toBeDefined();
   });
 
@@ -122,12 +152,16 @@ describe('AffectedArea', () => {
     await createApprovedArea({ geometry: square(84.0, 28.2, 0.02) });
     const inside = await AffectedAreaModel.find({
       status: 'approved',
-      geometry: trusted({ $geoIntersects: { $geometry: { type: 'Point', coordinates: [85.325, 27.705] } } }),
+      geometry: trusted({
+        $geoIntersects: { $geometry: { type: 'Point', coordinates: [85.325, 27.705] } },
+      }),
     });
     expect(inside).toHaveLength(1);
 
     const plan = await AffectedAreaModel.find({
-      geometry: trusted({ $geoIntersects: { $geometry: { type: 'Point', coordinates: [85.325, 27.705] } } }),
+      geometry: trusted({
+        $geoIntersects: { $geometry: { type: 'Point', coordinates: [85.325, 27.705] } },
+      }),
     }).explain('queryPlanner');
     expect(JSON.stringify(plan)).toContain('geometry_2dsphere');
   });

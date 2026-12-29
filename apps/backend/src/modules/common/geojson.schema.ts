@@ -29,7 +29,8 @@ export const pointSchema = new Schema<GeoPoint>(
       default: undefined,
       validate: {
         validator: (value: unknown) => checkPointCoordinates(value) === null,
-        message: (props: { value: unknown }) => checkPointCoordinates(props.value) ?? 'invalid coordinates',
+        message: (props: { value: unknown }) =>
+          checkPointCoordinates(props.value) ?? 'invalid coordinates',
       },
     },
   },
@@ -49,7 +50,8 @@ export const polygonalGeometrySchema = new Schema<PolygonalGeometry>(
 /** Validator for a `polygonalGeometrySchema` path; reports every problem found. */
 export const polygonalGeometryValidator = {
   validator: (value: unknown) => validatePolygonalGeometry(toPlain(value)).valid,
-  message: (props: { value: unknown }) => `Invalid geometry: ${validatePolygonalGeometry(toPlain(props.value)).errors.join('; ')}`,
+  message: (props: { value: unknown }) =>
+    `Invalid geometry: ${validatePolygonalGeometry(toPlain(props.value)).errors.join('; ')}`,
 };
 
 /** Mongoose hands validators a subdocument; geometry helpers want plain objects. */

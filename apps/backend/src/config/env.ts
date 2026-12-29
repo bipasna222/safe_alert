@@ -17,13 +17,18 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
 
     /** Full MongoDB connection string. Required: there is deliberately no default. */
     MONGODB_URI: z
       .string()
       .min(1, 'MONGODB_URI is required')
-      .refine((uri) => /^mongodb(\+srv)?:\/\//.test(uri), 'MONGODB_URI must start with mongodb:// or mongodb+srv://'),
+      .refine(
+        (uri) => /^mongodb(\+srv)?:\/\//.test(uri),
+        'MONGODB_URI must start with mongodb:// or mongodb+srv://',
+      ),
     /**
      * Whether Mongoose builds indexes automatically on startup. Convenient in development and
      * tests; in production prefer `npm run db:sync-indexes` during deploys so a large index
@@ -44,9 +49,16 @@ const envSchema = z
       .refine((value) => value === false || (Number.isInteger(value) && value >= 0), {
         message: 'TRUST_PROXY must be "false" or a non-negative integer (number of proxy hops)',
       }),
-    BODY_LIMIT: z.string().regex(/^\d+(kb|mb)$/i, 'BODY_LIMIT like "100kb"').default('100kb'),
+    BODY_LIMIT: z
+      .string()
+      .regex(/^\d+(kb|mb)$/i, 'BODY_LIMIT like "100kb"')
+      .default('100kb'),
 
-    RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
+    RATE_LIMIT_WINDOW_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .default(15 * 60 * 1000),
     RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
   })
   .superRefine((env, ctx) => {

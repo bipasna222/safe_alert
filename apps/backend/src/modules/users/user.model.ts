@@ -58,7 +58,10 @@ const userSchema = new Schema<IUser>(
       type: String,
       trim: true,
       set: (value: string) => normalizePhone(value),
-      match: [E164_PATTERN, 'phone must be a valid international number (E.164), e.g. +9779841234567'],
+      match: [
+        E164_PATTERN,
+        'phone must be a valid international number (E.164), e.g. +9779841234567',
+      ],
     },
     email: {
       type: String,
@@ -104,9 +107,18 @@ const userSchema = new Schema<IUser>(
 
 // Uniqueness. Partial indexes (not `sparse`) so that a missing OR null value never collides;
 // only real strings take part in the uniqueness check.
-userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: 'string' } } });
-userSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } });
-userSchema.index({ pseudonym: 1 }, { unique: true, partialFilterExpression: { pseudonym: { $type: 'string' } } });
+userSchema.index(
+  { phone: 1 },
+  { unique: true, partialFilterExpression: { phone: { $type: 'string' } } },
+);
+userSchema.index(
+  { email: 1 },
+  { unique: true, partialFilterExpression: { email: { $type: 'string' } } },
+);
+userSchema.index(
+  { pseudonym: 1 },
+  { unique: true, partialFilterExpression: { pseudonym: { $type: 'string' } } },
+);
 userSchema.index({ orgType: 1, role: 1, status: 1, createdAt: -1 });
 
 userSchema.pre('validate', function () {
@@ -116,7 +128,8 @@ userSchema.pre('validate', function () {
   if (this.role === 'citizen') {
     if (!this.phone) this.invalidate('phone', 'phone is required for citizens');
     if (!this.pseudonym) this.pseudonym = `Citizen-${randomBytes(5).toString('hex').toUpperCase()}`;
-    if (this.createdBy) this.invalidate('createdBy', 'citizens register themselves; createdBy must be empty');
+    if (this.createdBy)
+      this.invalidate('createdBy', 'citizens register themselves; createdBy must be empty');
   } else {
     if (!this.email) this.invalidate('email', 'email is required for staff accounts');
     if (this.pseudonym) this.invalidate('pseudonym', 'only citizens have a pseudonym');

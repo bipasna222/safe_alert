@@ -18,7 +18,6 @@ export { NotificationModel } from '../modules/notifications/notification.model.j
 export { AuditLogModel } from '../modules/audit/auditLog.model.js';
 export { Counter } from '../modules/common/counter.model.js';
 
-
 /** Builds/updates indexes of every registered model. Used by `npm run db:sync-indexes`. */
 export async function syncAllIndexes(): Promise<void> {
   for (const name of mongoose.modelNames()) {

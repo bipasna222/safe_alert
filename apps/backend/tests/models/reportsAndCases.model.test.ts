@@ -42,16 +42,23 @@ describe('DisasterReport', () => {
   it('stores the incident as a point and has no area field (GR-2)', async () => {
     const report = await newReport();
     expect(report.incidentLocation.type).toBe('Point');
-    expect(Object.keys(DisasterReportModel.schema.paths).some((path) => /area|polygon|radius|geometry/i.test(path))).toBe(false);
+    expect(
+      Object.keys(DisasterReportModel.schema.paths).some((path) =>
+        /area|polygon|radius|geometry/i.test(path),
+      ),
+    ).toBe(false);
   });
 
   it('rejects locations outside Nepal and swapped coordinates', async () => {
-    await expect(newReport({ incidentLocation: { type: 'Point', coordinates: [28.21, 83.98] } })).rejects.toThrow(/coordinates/);
+    await expect(
+      newReport({ incidentLocation: { type: 'Point', coordinates: [28.21, 83.98] } }),
+    ).rejects.toThrow(/coordinates/);
   });
 
   it('makes retries idempotent per reporter', async () => {
     const first = await newReport({ idempotencyKey: 'client-key-001' });
-    const retry = DisasterReportModel.create({ ...first.toObject(), _id: undefined, __v: undefined });
+    const { _id, ...sameContent } = first.toObject();
+    const retry = DisasterReportModel.create(sameContent);
     expect(normalizeError(await retry.catch((e: unknown) => e)).code).toBe('DUPLICATE_RESOURCE');
     // Another citizen may use the same key value.
     await expect(newReport({ idempotencyKey: 'client-key-001' })).resolves.toBeDefined();
@@ -78,9 +85,15 @@ describe('DisasterReport', () => {
 
   it('caps media and accepts only Cloudinary HTTPS URLs', async () => {
     await expect(
-      newReport({ media: [{ kind: 'image', publicId: 'x', secureUrl: 'https://evil.example/x.jpg' }] }),
+      newReport({
+        media: [{ kind: 'image', publicId: 'x', secureUrl: 'https://evil.example/x.jpg' }],
+      }),
     ).rejects.toThrow(/res\.cloudinary\.com/);
-    const tooMany = Array.from({ length: 11 }, (_, i) => ({ kind: 'image', publicId: `p${i}`, secureUrl: `https://res.cloudinary.com/demo/${i}.jpg` }));
+    const tooMany = Array.from({ length: 11 }, (_, i) => ({
+      kind: 'image',
+      publicId: `p${i}`,
+      secureUrl: `https://res.cloudinary.com/demo/${i}.jpg`,
+    }));
     await expect(newReport({ media: tooMany })).rejects.toThrow(/At most 10/);
   });
 });
@@ -97,7 +110,9 @@ describe('PoliceCase', () => {
     const sos = await newCase({ source: 'sos', isSos: true, priority: 'low' });
     expect(sos.priority).toBe('critical');
     await expect(newCase({ source: 'sos', isSos: false })).rejects.toThrow(/isSos/);
-    await expect(newCase({ source: 'government_request', reporter: undefined, reporterPseudonym: undefined })).rejects.toThrow(/sourceAffectedArea/);
+    await expect(
+      newCase({ source: 'government_request', reporter: undefined, reporterPseudonym: undefined }),
+    ).rejects.toThrow(/sourceAffectedArea/);
     await expect(newCase({ reporter: undefined })).rejects.toThrow(/reporter/);
   });
 
@@ -155,8 +170,12 @@ describe('Assignment', () => {
   it('allows only one active primary officer per case', async () => {
     const { base, officerA, officerB } = await setup();
     await AssignmentModel.create({ ...base, officer: officerA._id, role: 'primary' });
-    await expect(AssignmentModel.create({ ...base, officer: officerB._id, role: 'primary' })).rejects.toMatchObject({ code: 11000 });
-    await expect(AssignmentModel.create({ ...base, officer: officerB._id, role: 'support' })).resolves.toBeDefined();
+    await expect(
+      AssignmentModel.create({ ...base, officer: officerB._id, role: 'primary' }),
+    ).rejects.toMatchObject({ code: 11000 });
+    await expect(
+      AssignmentModel.create({ ...base, officer: officerB._id, role: 'support' }),
+    ).resolves.toBeDefined();
   });
 
   it('frees the primary slot after reassignment and keeps history', async () => {
@@ -171,8 +190,14 @@ describe('Assignment', () => {
 
   it('cannot assign the same officer twice while active; decline needs a reason', async () => {
     const { base, officerA } = await setup();
-    const assignment = await AssignmentModel.create({ ...base, officer: officerA._id, role: 'support' });
-    await expect(AssignmentModel.create({ ...base, officer: officerA._id, role: 'primary' })).rejects.toMatchObject({ code: 11000 });
+    const assignment = await AssignmentModel.create({
+      ...base,
+      officer: officerA._id,
+      role: 'support',
+    });
+    await expect(
+      AssignmentModel.create({ ...base, officer: officerA._id, role: 'primary' }),
+    ).rejects.toMatchObject({ code: 11000 });
     assignment.status = 'declined';
     await expect(assignment.save()).rejects.toThrow(/reason/);
   });
@@ -186,6 +211,13 @@ describe('Assignment', () => {
   });
 
   it('rejects references that are not ObjectIds', async () => {
-    await expect(AssignmentModel.create({ case: 'abc', officer: newId(), station: newId(), assignedBy: newId() })).rejects.toThrow(/case/);
+    await expect(
+      AssignmentModel.create({
+        case: 'abc',
+        officer: newId(),
+        station: newId(),
+        assignedBy: newId(),
+      }),
+    ).rejects.toThrow(/case/);
   });
 });

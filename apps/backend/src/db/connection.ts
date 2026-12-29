@@ -20,7 +20,9 @@ export async function connectDatabase(config: AppConfig, logger: Logger): Promis
 
   mongoose.connection.on('disconnected', () => logger.warn('MongoDB disconnected'));
   mongoose.connection.on('reconnected', () => logger.info('MongoDB reconnected'));
-  mongoose.connection.on('error', (err: unknown) => logger.error({ err }, 'MongoDB connection error'));
+  mongoose.connection.on('error', (err: unknown) =>
+    logger.error({ err }, 'MongoDB connection error'),
+  );
 
   await mongoose.connect(config.mongo.uri, {
     autoIndex: config.mongo.autoIndex,
@@ -35,9 +37,9 @@ export async function disconnectDatabase(): Promise<void> {
   await mongoose.disconnect();
 }
 
-/** True when the driver has an open connection (readyState 1 = connected). */
+/** True when the driver has an open connection. */
 export function isDatabaseConnected(): boolean {
-  return mongoose.connection.readyState === 1;
+  return mongoose.connection.readyState === mongoose.ConnectionStates.connected;
 }
 
 /** Round-trip ping used by the readiness probe; never throws. */

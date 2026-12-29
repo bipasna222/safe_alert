@@ -37,14 +37,24 @@ const policeOfficerSchema = new Schema<IPoliceOfficer>(
     stationIds: {
       type: [{ type: Schema.Types.ObjectId, ref: 'PoliceStation' }],
       validate: [
-        { validator: (ids: unknown[]) => ids.length >= 1, message: 'at least one station is required' },
+        {
+          validator: (ids: unknown[]) => ids.length >= 1,
+          message: 'at least one station is required',
+        },
         {
           validator: (ids: Types.ObjectId[]) => new Set(ids.map(String)).size === ids.length,
           message: 'stationIds must not contain duplicates',
         },
       ],
     },
-    badgeNumber: { type: String, required: true, trim: true, uppercase: true, minlength: 2, maxlength: 30 },
+    badgeNumber: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+      minlength: 2,
+      maxlength: 30,
+    },
     rank: { type: String, trim: true, maxlength: 60 },
     dutyStatus: { type: String, enum: DUTY_STATUSES, default: 'off_duty' },
     lastLocation: { type: pointSchema, default: undefined },
@@ -69,7 +79,8 @@ policeOfficerSchema.pre('validate', async function () {
   if (this.isNew || this.isModified('user')) {
     const user = await UserModel.findById(this.user).select('role').lean();
     if (!user) this.invalidate('user', 'user does not exist');
-    else if (!POLICE_ROLES.includes(user.role)) this.invalidate('user', 'user must hold a police role');
+    else if (!POLICE_ROLES.includes(user.role))
+      this.invalidate('user', 'user must hold a police role');
   }
 });
 

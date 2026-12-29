@@ -23,7 +23,11 @@ describe('loadConfig', () => {
 
   it('requires CORS_ORIGINS in production and disables autoIndex by default', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/CORS_ORIGINS/);
-    const config = loadConfig({ ...base, NODE_ENV: 'production', CORS_ORIGINS: 'https://gov.example, https://police.example' });
+    const config = loadConfig({
+      ...base,
+      NODE_ENV: 'production',
+      CORS_ORIGINS: 'https://gov.example, https://police.example',
+    });
     expect(config.http.corsOrigins).toEqual(['https://gov.example', 'https://police.example']);
     expect(config.mongo.autoIndex).toBe(false);
   });

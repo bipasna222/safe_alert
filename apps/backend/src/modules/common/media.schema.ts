@@ -30,7 +30,10 @@ export const mediaSchema = new Schema<MediaItem>(
       required: true,
       trim: true,
       maxlength: 2048,
-      match: [/^https:\/\/res\.cloudinary\.com\//, 'secureUrl must be an https://res.cloudinary.com URL'],
+      match: [
+        /^https:\/\/res\.cloudinary\.com\//,
+        'secureUrl must be an https://res.cloudinary.com URL',
+      ],
     },
     format: { type: String, trim: true, lowercase: true, maxlength: 10 },
     bytes: { type: Number, min: 1, max: MAX_MEDIA_BYTES },

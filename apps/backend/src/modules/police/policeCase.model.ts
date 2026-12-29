@@ -34,7 +34,12 @@ export const POLICE_CASE_CATEGORIES = [
 ] as const;
 export type PoliceCaseCategory = (typeof POLICE_CASE_CATEGORIES)[number];
 
-export const CASE_SOURCES = ['citizen_report', 'sos', 'government_request', 'dispatcher_created'] as const;
+export const CASE_SOURCES = [
+  'citizen_report',
+  'sos',
+  'government_request',
+  'dispatcher_created',
+] as const;
 export type CaseSource = (typeof CASE_SOURCES)[number];
 
 export const CASE_PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
@@ -150,7 +155,11 @@ const policeCaseSchema = new Schema<IPoliceCase>(
 
 // Registered first so an illegal status jump is reported as INVALID_TRANSITION before any
 // field-level requirement of the target status.
-stateMachinePlugin(policeCaseSchema, { path: 'status', transitions: CASE_TRANSITIONS, entity: 'Police case' });
+stateMachinePlugin(policeCaseSchema, {
+  path: 'status',
+  transitions: CASE_TRANSITIONS,
+  entity: 'Police case',
+});
 
 policeCaseSchema.index({ caseNumber: 1 }, { unique: true });
 policeCaseSchema.index({ incidentLocation: '2dsphere' });
@@ -174,9 +183,13 @@ policeCaseSchema.pre('validate', async function () {
 
   const citizenOriginated = this.source === 'citizen_report' || this.source === 'sos';
   if (citizenOriginated && (!this.reporter || !this.reporterPseudonym)) {
-    this.invalidate('reporter', 'reporter and reporterPseudonym are required for citizen-originated cases');
+    this.invalidate(
+      'reporter',
+      'reporter and reporterPseudonym are required for citizen-originated cases',
+    );
   }
-  if (this.source === 'sos' && !this.isSos) this.invalidate('isSos', 'source "sos" requires isSos=true');
+  if (this.source === 'sos' && !this.isSos)
+    this.invalidate('isSos', 'source "sos" requires isSos=true');
   if (this.source === 'government_request' && !this.sourceAffectedArea) {
     this.invalidate('sourceAffectedArea', 'government requests must reference the affected area');
   }

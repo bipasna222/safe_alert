@@ -1,4 +1,10 @@
-import { GOVERNMENT_ROLES, POLICE_ROLES, ROLE_ORG, STAFF_ROLES, type UserRole } from './user.constants.js';
+import {
+  GOVERNMENT_ROLES,
+  POLICE_ROLES,
+  ROLE_ORG,
+  STAFF_ROLES,
+  type UserRole,
+} from './user.constants.js';
 
 /**
  * Role management rules (separation of duties, SRS §2 SD-2/SD-3 and decision D6).

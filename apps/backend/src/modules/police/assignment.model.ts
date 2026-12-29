@@ -16,7 +16,14 @@ import type { TransitionMap } from '../../utils/stateMachine.js';
  */
 
 export const ASSIGNMENT_ROLES = ['primary', 'support'] as const;
-export const ASSIGNMENT_STATUSES = ['assigned', 'acknowledged', 'declined', 'completed', 'reassigned', 'cancelled'] as const;
+export const ASSIGNMENT_STATUSES = [
+  'assigned',
+  'acknowledged',
+  'declined',
+  'completed',
+  'reassigned',
+  'cancelled',
+] as const;
 export type AssignmentStatus = (typeof ASSIGNMENT_STATUSES)[number];
 
 export const ACTIVE_ASSIGNMENT_STATUSES: readonly AssignmentStatus[] = ['assigned', 'acknowledged'];
@@ -79,10 +86,20 @@ const assignmentSchema = new Schema<IAssignment>(
 
 // Registered first so an illegal status jump is reported as INVALID_TRANSITION before any
 // field-level requirement of the target status.
-stateMachinePlugin(assignmentSchema, { path: 'status', transitions: ASSIGNMENT_TRANSITIONS, entity: 'Assignment' });
+stateMachinePlugin(assignmentSchema, {
+  path: 'status',
+  transitions: ASSIGNMENT_TRANSITIONS,
+  entity: 'Assignment',
+});
 
-assignmentSchema.index({ case: 1, role: 1 }, { unique: true, partialFilterExpression: { role: 'primary', isActive: true } });
-assignmentSchema.index({ case: 1, officer: 1 }, { unique: true, partialFilterExpression: { isActive: true } });
+assignmentSchema.index(
+  { case: 1, role: 1 },
+  { unique: true, partialFilterExpression: { role: 'primary', isActive: true } },
+);
+assignmentSchema.index(
+  { case: 1, officer: 1 },
+  { unique: true, partialFilterExpression: { isActive: true } },
+);
 assignmentSchema.index({ officer: 1, isActive: 1, assignedAt: -1 }); // "my active assignments"
 assignmentSchema.index({ case: 1, assignedAt: -1 }); // assignment history of a case
 

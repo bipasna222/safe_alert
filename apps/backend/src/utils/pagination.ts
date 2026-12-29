@@ -103,8 +103,14 @@ export function encodeCursor(payload: CursorPayload): string {
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
 
-export function decodeCursor(cursor: string, expected: { sortBy: string; order: SortOrder }): CursorPayload {
-  const invalid = () => new ValidationError('Invalid pagination cursor', [{ path: 'cursor', message: 'Invalid cursor' }]);
+export function decodeCursor(
+  cursor: string,
+  expected: { sortBy: string; order: SortOrder },
+): CursorPayload {
+  const invalid = () =>
+    new ValidationError('Invalid pagination cursor', [
+      { path: 'cursor', message: 'Invalid cursor' },
+    ]);
   let payload: CursorPayload;
   try {
     payload = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as CursorPayload;
@@ -163,13 +169,16 @@ export async function paginate<TDoc>(
               { [params.sortBy]: fromCursorValue(cursor.v), _id: trusted({ [comparator]: id }) },
             ],
           };
-    effectiveFilter = { $and: [filter, after] } as QueryFilter<TDoc>;
+    effectiveFilter = { $and: [filter, after] };
   }
 
   const sort: Record<string, 1 | -1> = { [params.sortBy]: direction };
   if (params.sortBy !== '_id') sort._id = direction;
 
-  const query = model.find(effectiveFilter, options.select).sort(sort).limit(params.limit + 1);
+  const query = model
+    .find(effectiveFilter, options.select)
+    .sort(sort)
+    .limit(params.limit + 1);
   const rows = await query.lean<Require_id<TDoc>[]>();
 
   const hasMore = rows.length > params.limit;

@@ -4,7 +4,10 @@ import type { AppConfig } from '../../src/config/env.js';
 import { UserModel } from '../../src/modules/users/user.model.js';
 import type { UserRole } from '../../src/modules/users/user.constants.js';
 import { PoliceStationModel } from '../../src/modules/police/policeStation.model.js';
-import { AffectedAreaModel, type IAffectedArea } from '../../src/modules/zones/affectedArea.model.js';
+import {
+  AffectedAreaModel,
+  type IAffectedArea,
+} from '../../src/modules/zones/affectedArea.model.js';
 import type { PolygonalGeometry } from '../../src/utils/geo.js';
 
 /** Syntactically valid bcrypt hash. Real hashing arrives with the auth chunk. */
@@ -37,7 +40,10 @@ export async function createCitizen(overrides: Record<string, unknown> = {}) {
   });
 }
 
-export async function createStaff(role: Exclude<UserRole, 'citizen'>, overrides: Record<string, unknown> = {}) {
+export async function createStaff(
+  role: Exclude<UserRole, 'citizen'>,
+  overrides: Record<string, unknown> = {},
+) {
   return UserModel.create({
     role,
     email: `${role}.${unique()}@safealert.test`,
@@ -78,7 +84,12 @@ export async function createStation(overrides: Record<string, unknown> = {}) {
  * (draft → pending_approval → approved), with a different approver.
  */
 export async function createApprovedArea(
-  overrides: Partial<Pick<IAffectedArea, 'title' | 'hazardType' | 'severity' | 'geometry' | 'validFrom' | 'validUntil'>> = {},
+  overrides: Partial<
+    Pick<
+      IAffectedArea,
+      'title' | 'hazardType' | 'severity' | 'geometry' | 'validFrom' | 'validUntil'
+    >
+  > = {},
 ) {
   const drafter = await createStaff('government_verifier');
   const approver = await createStaff('government_admin');

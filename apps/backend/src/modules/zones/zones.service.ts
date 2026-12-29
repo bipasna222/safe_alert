@@ -68,7 +68,10 @@ function toPublicZone(doc: Require_id<IAffectedArea>): PublicZone {
   };
 }
 
-export async function listActiveZones(query: ListActiveZonesQuery, now = new Date()): Promise<Page<PublicZone>> {
+export async function listActiveZones(
+  query: ListActiveZonesQuery,
+  now = new Date(),
+): Promise<Page<PublicZone>> {
   const filter: QueryFilter<IAffectedArea> = activeFilter(now);
   if (query.hazardType) filter.hazardType = query.hazardType;
   if (query.severity) filter.severity = query.severity;
@@ -83,7 +86,10 @@ export async function listActiveZones(query: ListActiveZonesQuery, now = new Dat
 }
 
 export async function getActiveZone(id: string, now = new Date()): Promise<PublicZone> {
-  const doc = await AffectedAreaModel.findOne({ ...activeFilter(now), _id: id }, PUBLIC_PROJECTION).lean<Require_id<IAffectedArea>>();
+  const doc = await AffectedAreaModel.findOne(
+    { ...activeFilter(now), _id: id },
+    PUBLIC_PROJECTION,
+  ).lean<Require_id<IAffectedArea>>();
   // Same response for "does not exist" and "exists but is a draft/expired": no information leak.
   if (!doc) throw new NotFoundError('Active zone not found', 'ZONE_NOT_FOUND');
   return toPublicZone(doc);

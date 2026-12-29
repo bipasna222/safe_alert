@@ -7,7 +7,10 @@ import { RateLimitError } from '../errors/AppError.js';
  * instance; the Redis store (decision D1) replaces it before horizontal scaling. Stricter
  * per-route limits (login, OTP, report submission, SOS) are added with those routes.
  */
-export function createGlobalRateLimiter(options: { windowMs: number; max: number }): RequestHandler {
+export function createGlobalRateLimiter(options: {
+  windowMs: number;
+  max: number;
+}): RequestHandler {
   return rateLimit({
     windowMs: options.windowMs,
     limit: options.max,

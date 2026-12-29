@@ -46,7 +46,11 @@ export class NotFoundError extends AppError {
 
 /** The request is well formed but conflicts with current state (duplicate, bad transition). */
 export class ConflictError extends AppError {
-  constructor(message = 'The request conflicts with the current state', code = 'CONFLICT', details?: ErrorDetails) {
+  constructor(
+    message = 'The request conflicts with the current state',
+    code = 'CONFLICT',
+    details?: ErrorDetails,
+  ) {
     super(409, code, message, details);
   }
 }

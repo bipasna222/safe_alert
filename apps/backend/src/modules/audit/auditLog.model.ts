@@ -62,8 +62,10 @@ auditLogSchema.index({ targetType: 1, targetId: 1, createdAt: -1 });
 auditLogSchema.index({ action: 1, createdAt: -1 });
 
 auditLogSchema.pre('validate', function () {
-  if (this.actor && !this.actorRole) this.invalidate('actorRole', 'actorRole is required when actor is set');
-  if (this.targetId && !this.targetType) this.invalidate('targetType', 'targetType is required when targetId is set');
+  if (this.actor && !this.actorRole)
+    this.invalidate('actorRole', 'actorRole is required when actor is set');
+  if (this.targetId && !this.targetType)
+    this.invalidate('targetType', 'targetType is required when targetId is set');
 });
 
 appendOnlyPlugin(auditLogSchema, 'Audit log');

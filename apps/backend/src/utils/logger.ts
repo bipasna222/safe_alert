@@ -24,7 +24,12 @@ export function createLogger(config: Pick<AppConfig, 'env' | 'logLevel'>): Logge
     level: config.env === 'test' ? 'silent' : config.logLevel,
     redact: { paths: REDACTED_PATHS, censor: '[REDACTED]' },
     ...(config.env === 'development'
-      ? { transport: { target: 'pino-pretty', options: { colorize: true, translateTime: 'SYS:HH:MM:ss' } } }
+      ? {
+          transport: {
+            target: 'pino-pretty',
+            options: { colorize: true, translateTime: 'SYS:HH:MM:ss' },
+          },
+        }
       : {}),
   });
 }

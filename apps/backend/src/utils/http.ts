@@ -2,7 +2,11 @@ import type { Response } from 'express';
 import { z } from 'zod';
 
 /** Standard success envelope: `{ success: true, data, meta? }`. */
-export function sendSuccess(res: Response, data: unknown, options: { status?: number; meta?: unknown } = {}): void {
+export function sendSuccess(
+  res: Response,
+  data: unknown,
+  options: { status?: number; meta?: unknown } = {},
+): void {
   res.status(options.status ?? 200).json({
     success: true,
     data,

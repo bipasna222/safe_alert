@@ -61,7 +61,13 @@ export function normalizeError(error: unknown): NormalizedError {
       message: issue.message,
       code: issue.kind ?? 'invalid',
     }));
-    return { status: 422, code: 'ENTITY_INVALID', message: 'The data failed validation', details: issues, expected: true };
+    return {
+      status: 422,
+      code: 'ENTITY_INVALID',
+      message: 'The data failed validation',
+      details: issues,
+      expected: true,
+    };
   }
 
   // Unique index violations.
@@ -81,7 +87,7 @@ export function normalizeError(error: unknown): NormalizedError {
     return {
       status: 400,
       code: 'INVALID_PARAMETER',
-      message: `Invalid value for "${String(err.path ?? 'parameter')}"`,
+      message: `Invalid value for "${typeof err.path === 'string' ? err.path : 'parameter'}"`,
       expected: true,
     };
   }
@@ -103,7 +109,12 @@ export function normalizeError(error: unknown): NormalizedError {
     name === 'MongoNetworkError' ||
     name === 'MongoNetworkTimeoutError'
   ) {
-    return { status: 503, code: 'DATABASE_UNAVAILABLE', message: 'The service is temporarily unavailable', expected: false };
+    return {
+      status: 503,
+      code: 'DATABASE_UNAVAILABLE',
+      message: 'The service is temporarily unavailable',
+      expected: false,
+    };
   }
 
   // Errors raised by body-parser / http-errors (malformed JSON, payload too large, ...).
@@ -111,15 +122,35 @@ export function normalizeError(error: unknown): NormalizedError {
   const httpStatus = http.status ?? http.statusCode;
   if (typeof httpStatus === 'number' && httpStatus >= 400 && httpStatus < 500) {
     if (http.type === 'entity.parse.failed') {
-      return { status: 400, code: 'INVALID_JSON', message: 'Request body is not valid JSON', expected: true };
+      return {
+        status: 400,
+        code: 'INVALID_JSON',
+        message: 'Request body is not valid JSON',
+        expected: true,
+      };
     }
     if (http.type === 'entity.too.large') {
-      return { status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large', expected: true };
+      return {
+        status: 413,
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Request body is too large',
+        expected: true,
+      };
     }
-    return { status: httpStatus, code: 'BAD_REQUEST', message: 'The request could not be processed', expected: true };
+    return {
+      status: httpStatus,
+      code: 'BAD_REQUEST',
+      message: 'The request could not be processed',
+      expected: true,
+    };
   }
 
-  return { status: 500, code: 'INTERNAL_ERROR', message: 'An unexpected error occurred', expected: false };
+  return {
+    status: 500,
+    code: 'INTERNAL_ERROR',
+    message: 'An unexpected error occurred',
+    expected: false,
+  };
 }
 
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
@@ -136,9 +167,15 @@ export function createErrorHandler(logger: Logger): ErrorRequestHandler {
     const normalized = normalizeError(error);
 
     if (normalized.expected) {
-      logger.info({ requestId: req.id, code: normalized.code, status: normalized.status }, 'request failed');
+      logger.info(
+        { requestId: req.id, code: normalized.code, status: normalized.status },
+        'request failed',
+      );
     } else {
-      logger.error({ requestId: req.id, err: error, code: normalized.code }, 'request failed unexpectedly');
+      logger.error(
+        { requestId: req.id, err: error, code: normalized.code },
+        'request failed unexpectedly',
+      );
     }
 
     res.status(normalized.status).json({

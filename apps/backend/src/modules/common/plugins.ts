@@ -35,9 +35,12 @@ interface StateMachineOptions<S extends string> {
  * document middleware, so services must change status through documents (or through a
  * conditional update that includes the expected current status).
  */
-export function stateMachinePlugin<S extends string>(schema: Schema, options: StateMachineOptions<S>): void {
+export function stateMachinePlugin<S extends string>(
+  schema: Schema,
+  options: StateMachineOptions<S>,
+): void {
   schema.post('init', function () {
-    this.$locals.previousStatus = this.get(options.path) as S;
+    this.$locals.previousStatus = this.get(options.path);
   });
 
   schema.pre('validate', function () {
@@ -48,7 +51,7 @@ export function stateMachinePlugin<S extends string>(schema: Schema, options: St
   });
 
   schema.post('save', function () {
-    this.$locals.previousStatus = this.get(options.path) as S;
+    this.$locals.previousStatus = this.get(options.path);
   });
 }
 

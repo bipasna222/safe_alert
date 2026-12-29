@@ -32,7 +32,11 @@ export function createApp({ config, logger, checkDatabase }: AppDependencies): E
       genReqId: (req) => (req as express.Request).id,
       // Request/response bodies are never logged; only method, url, status and timing.
       serializers: {
-        req: (req: { id: string; method: string; url: string }) => ({ id: req.id, method: req.method, url: req.url }),
+        req: (req: { id: string; method: string; url: string }) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url,
+        }),
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
       },
     }),
@@ -42,7 +46,8 @@ export function createApp({ config, logger, checkDatabase }: AppDependencies): E
     cors({
       // Mobile apps and server-to-server calls send no Origin header and are allowed; browsers
       // only get CORS headers for dashboard origins on the allow-list.
-      origin: (origin, callback) => callback(null, !origin || config.http.corsOrigins.includes(origin)),
+      origin: (origin, callback) =>
+        callback(null, !origin || config.http.corsOrigins.includes(origin)),
       methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
       maxAge: 600,
     }),
