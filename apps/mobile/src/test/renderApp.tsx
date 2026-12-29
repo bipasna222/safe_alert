@@ -13,8 +13,10 @@ import { pageMeta, profile, tokens } from './fixtures';
  * the network and native modules faked. Background requests the app makes on its own get
  * harmless default answers; a test replaces them with `fake.set(...)`.
  */
-export async function renderApp(options: { onboarded?: boolean; signedIn?: boolean; user?: Profile } = {}) {
-  const { onboarded = true, signedIn = false, user = profile() } = options;
+type Fake = ReturnType<typeof createFakeFetch>;
+
+export async function renderApp(options: { onboarded?: boolean; signedIn?: boolean; user?: Profile; routes?: (fake: Fake) => void } = {}) {
+  const { onboarded = true, signedIn = false, user = profile(), routes } = options;
   const fake = createFakeFetch(env.apiUrl);
   global.fetch = fake.fetch;
 
@@ -30,6 +32,8 @@ export async function renderApp(options: { onboarded?: boolean; signedIn?: boole
   fake.set('GET', '/zones/active', ok([], pageMeta(0)));
   fake.set('GET', '/reports/disaster/mine', ok([], pageMeta(0)));
   fake.set('GET', '/reports/police/mine', ok([], pageMeta(0)));
+
+  routes?.(fake);
 
   const screen = await render(<App />);
   return { ...screen, fake, user };

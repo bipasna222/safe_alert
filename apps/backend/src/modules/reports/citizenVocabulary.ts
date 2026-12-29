@@ -21,6 +21,7 @@ export const CITIZEN_DISASTER_STATUS = {
 
 export const CITIZEN_CASE_STATUS = {
   new: 'received',
+  under_verification: 'received',
   triaged: 'received',
   escalated: 'received',
   reopened: 'received',

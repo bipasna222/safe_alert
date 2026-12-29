@@ -34,6 +34,9 @@ export function createCasesController(cases: CasesService) {
     get: async (req: Request, res: Response): Promise<void> => {
       sendSuccess(res, await cases.get(requireAuth(req), idOf(req)));
     },
+    startVerification: async (req: Request, res: Response): Promise<void> => {
+      sendSuccess(res, await cases.startVerification(requireAuth(req), idOf(req), clientMeta(req)));
+    },
     triage: async (req: Request, res: Response): Promise<void> => {
       sendSuccess(
         res,

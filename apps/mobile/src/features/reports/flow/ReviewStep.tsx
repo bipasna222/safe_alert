@@ -74,7 +74,7 @@ export function ReviewStep({ navigation }: Props) {
           tone="danger"
           title={t('report.review.failed')}
           message={`${noStation ? t('errors.noStation', { number: PRIMARY_EMERGENCY_NUMBER }) : t(errorMessageKey(submit.error))}${
-            isNetworkError(submit.error) || (isApiError(submit.error) && submit.error.status >= 500) ? `\n${t('report.review.safeRetry')}` : ''
+            !noStation && (isNetworkError(submit.error) || (isApiError(submit.error) && submit.error.status >= 500)) ? `\n${t('report.review.safeRetry')}` : ''
           }`}
           {...(noStation ? { action: { label: t('common.call', { number: PRIMARY_EMERGENCY_NUMBER }), onPress: () => void callNumber(PRIMARY_EMERGENCY_NUMBER, t) } } : {})}
         />

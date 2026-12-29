@@ -75,8 +75,7 @@ describe('account workflows', () => {
   });
 
   it('a session revoked elsewhere returns to sign-in with an explanation', async () => {
-    const { fake } = await renderApp({ signedIn: true });
-    fake.set('GET', '/me', fail(401, 'AUTH_SESSION_REVOKED'));
+    await renderApp({ signedIn: true, routes: (fake) => fake.set('GET', '/me', fail(401, 'AUTH_SESSION_REVOKED')) });
     expect(await screen.findByTestId('login-screen')).toBeOnTheScreen();
     expect(await screen.findByTestId('session-expired-banner')).toBeOnTheScreen();
   });
@@ -99,9 +98,7 @@ describe('account workflows', () => {
     await fireEvent.press(await screen.findByTestId('tab-profile'));
     await screen.findByTestId('profile-screen');
     answerNextAlert('Sign out');
-    await act(async () => {
-      await fireEvent.press(screen.getByTestId('profile-logout'));
-    });
+    await fireEvent.press(screen.getByTestId('profile-logout'));
     expect(await screen.findByTestId('login-screen')).toBeOnTheScreen();
     await waitFor(() => expect(screen.getByText(/other sessions may stay active/)).toBeOnTheScreen());
   });

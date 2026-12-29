@@ -47,6 +47,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/mobile/scripts/**/*.mjs'],
+    languageOptions: { globals: { Buffer: 'readonly', console: 'readonly' } },
+  },
+  {
     files: ['apps/mobile/*.js'],
     languageOptions: { sourceType: 'commonjs', globals: { module: 'writable', require: 'readonly' } },
   },

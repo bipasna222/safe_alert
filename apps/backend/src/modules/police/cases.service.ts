@@ -208,7 +208,43 @@ export function createCasesService(ctx: AppContext) {
       return detail((await loadCase(auth, id)).toObject());
     },
 
-    /** Dispatcher/admin: set priority and category; `new` → `triaged`. */
+    /** Dispatcher/admin: `new` → `under_verification`. Someone has picked the report up to check it. */
+    async startVerification(auth: AuthContext, id: string, meta: Meta) {
+      const doc = await loadCase(auth, id);
+      assertOpen(doc);
+      if (doc.status !== 'new') {
+        throw new ConflictError(
+          `Verification can only start on a new case (this one is ${doc.status})`,
+          'INVALID_TRANSITION',
+        );
+      }
+      doc.status = 'under_verification';
+      doc.dispatcher = auth.userId;
+      await doc.save();
+      await addTimeline({
+        subjectType: 'PoliceCase',
+        subjectId: doc._id,
+        type: 'status_change',
+        author: actorOf(auth),
+        fromStatus: 'new',
+        toStatus: 'under_verification',
+        note: 'Verification started',
+        visibility: 'internal',
+      });
+      await recordAudit({
+        action: 'case.start_verification',
+        actor: actorOf(auth),
+        target: { type: 'PoliceCase', id: doc._id },
+        summary: `Started verifying case ${doc.caseNumber}`,
+        request: auditRequest(meta),
+      });
+      return detail(doc.toObject());
+    },
+
+    /**
+     * Dispatcher/admin: set priority and category. On a `new` or `under_verification` case this
+     * is the VERIFY step (→ `triaged`, shown to staff as "Verified").
+     */
     async triage(
       auth: AuthContext,
       id: string,
@@ -218,7 +254,8 @@ export function createCasesService(ctx: AppContext) {
       const doc = await loadCase(auth, id);
       assertOpen(doc);
       const before = { priority: doc.priority, category: doc.category };
-      if (doc.status === 'new') doc.status = 'triaged';
+      const statusBefore = doc.status;
+      if (doc.status === 'new' || doc.status === 'under_verification') doc.status = 'triaged';
       if (input.priority) doc.priority = input.priority;
       if (input.category) doc.category = input.category;
       doc.dispatcher = auth.userId;
@@ -232,6 +269,18 @@ export function createCasesService(ctx: AppContext) {
           ? `category ${before.category} → ${input.category}`
           : null,
       ].filter(Boolean);
+      if (doc.status !== statusBefore) {
+        await addTimeline({
+          subjectType: 'PoliceCase',
+          subjectId: doc._id,
+          type: 'status_change',
+          author: actorOf(auth),
+          fromStatus: statusBefore,
+          toStatus: doc.status,
+          note: 'Verified',
+          visibility: 'internal',
+        });
+      }
       await addTimeline({
         subjectType: 'PoliceCase',
         subjectId: doc._id,
@@ -244,7 +293,7 @@ export function createCasesService(ctx: AppContext) {
         action: 'case.triage',
         actor: actorOf(auth),
         target: { type: 'PoliceCase', id: doc._id },
-        summary: `Triaged case ${doc.caseNumber}${changes.length ? ` (${changes.join(', ')})` : ''}`,
+        summary: `${doc.status !== statusBefore ? 'Verified' : 'Triaged'} case ${doc.caseNumber}${changes.length ? ` (${changes.join(', ')})` : ''}`,
         request: auditRequest(meta),
       });
       return detail(doc.toObject());
@@ -260,6 +309,13 @@ export function createCasesService(ctx: AppContext) {
       assertOpen(doc);
       const primary = input.role === 'primary';
 
+      // Verify before dispatch: only an SOS may skip verification (life-threatening, act now).
+      if (primary && (doc.status === 'under_verification' || (doc.status === 'new' && !doc.isSos))) {
+        throw new ConflictError(
+          'Verify the case before assigning an officer (only SOS cases may be assigned unverified)',
+          'VERIFY_FIRST',
+        );
+      }
       if (primary && !['new', 'triaged'].includes(doc.status)) {
         throw new ConflictError(
           doc.status === 'assigned' ||

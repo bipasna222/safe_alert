@@ -39,6 +39,8 @@ export default function App() {
   const [queryClient] = useState(createQueryClient);
 
   useEffect(() => wireQueryLifecycle(), []);
+  // Drop cached queries (and their expiry timers) if the root ever unmounts, e.g. in tests.
+  useEffect(() => () => queryClient.clear(), [queryClient]);
   // The JS splash looks identical to the native one, so hide the native one as soon as we render.
   useEffect(() => {
     void ExpoSplashScreen.hideAsync().catch(() => undefined);

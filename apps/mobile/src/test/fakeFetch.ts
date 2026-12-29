@@ -38,11 +38,11 @@ export function createFakeFetch(baseUrl: string) {
   };
 
   const fetchImpl = jest.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    const url = String(input);
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const path = url.slice(baseUrl.length);
     const method = init?.method ?? 'GET';
     const headers = (init?.headers ?? {}) as Record<string, string>;
-    const call: RecordedCall = { method, path, headers, body: init?.body ? JSON.parse(String(init.body)) : undefined };
+    const call: RecordedCall = { method, path, headers, body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined };
     calls.push(call);
 
     const key = `${method} ${path.split('?')[0]}`;

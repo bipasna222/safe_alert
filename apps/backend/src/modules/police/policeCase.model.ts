@@ -58,6 +58,7 @@ export const PRIORITY_RANK: Readonly<Record<CasePriority, number>> = {
 
 export const CASE_STATUSES = [
   'new',
+  'under_verification',
   'triaged',
   'assigned',
   'acknowledged',
@@ -71,9 +72,14 @@ export const CASE_STATUSES = [
 ] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
 
-/** Workflow from ARCHITECTURE.md §6.2. */
+/**
+ * Workflow from ARCHITECTURE.md §6.2, with an explicit verification step:
+ *   new (pending) → under_verification → triaged (verified) → assigned → … → resolved → closed.
+ * Only an SOS may be assigned straight from `new` (enforced in the service).
+ */
 export const CASE_TRANSITIONS: TransitionMap<CaseStatus> = {
-  new: ['triaged', 'assigned', 'rejected', 'escalated'], // SOS may be assigned straight from `new`
+  new: ['under_verification', 'triaged', 'assigned', 'rejected', 'escalated'],
+  under_verification: ['triaged', 'rejected', 'escalated'],
   triaged: ['assigned', 'rejected', 'escalated'],
   assigned: ['acknowledged', 'triaged', 'escalated'],
   // `assigned` is reachable again from the field states so a dispatcher can reassign a case

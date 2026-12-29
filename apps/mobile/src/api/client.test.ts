@@ -208,7 +208,7 @@ describe('ApiClient', () => {
           init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
           void realFetch(input, init).then(resolve, reject);
         })) as unknown as typeof fetch;
-      const timed = new ApiClient({ baseUrl: BASE, store: memoryStore(null), fetch: abortable, defaultTimeoutMs: 20 });
+      const timed = new ApiClient({ baseUrl: BASE, store: memoryStore<StoredSession>(null), fetch: abortable, defaultTimeoutMs: 20 });
       await expect(timed.request('/slow', { schema: item, auth: false })).rejects.toBeInstanceOf(TimeoutError);
       void client;
     });

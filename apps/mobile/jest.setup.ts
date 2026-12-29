@@ -4,6 +4,8 @@
  * location allowed, a GPS fix in Kathmandu, and no Firebase configuration.
  */
 import mockAsyncStorage from '@react-native-async-storage/async-storage/jest/async-storage-mock';
+import type * as ReactModule from 'react';
+import type * as ReactNativeModule from 'react-native';
 
 jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage);
 
@@ -94,8 +96,8 @@ jest.mock('expo-audio', () => ({
 }));
 
 jest.mock('react-native-maps', () => {
-  const { forwardRef, useImperativeHandle, createElement } = jest.requireActual<typeof import('react')>('react');
-  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { forwardRef, useImperativeHandle, createElement } = jest.requireActual<typeof ReactModule>('react');
+  const { View } = jest.requireActual<typeof ReactNativeModule>('react-native');
   const MapView = forwardRef((props: Record<string, unknown>, ref) => {
     useImperativeHandle(ref, () => ({ animateToRegion: jest.fn(), animateCamera: jest.fn() }));
     return createElement(View, { ...props, testID: (props.testID as string | undefined) ?? 'map-view' });
@@ -121,8 +123,8 @@ jest.mock('@react-native-firebase/messaging', () => ({
 
 // Icons render as plain text in tests; the font loader is not needed.
 jest.mock('@expo/vector-icons/Ionicons', () => {
-  const { createElement } = jest.requireActual<typeof import('react')>('react');
-  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { createElement } = jest.requireActual<typeof ReactModule>('react');
+  const { Text } = jest.requireActual<typeof ReactNativeModule>('react-native');
   const Icon = ({ name }: { name: string }) => createElement(Text, null, `[${name}]`);
   Icon.glyphMap = new Proxy({}, { get: () => 0, has: () => true });
   return { __esModule: true, default: Icon };

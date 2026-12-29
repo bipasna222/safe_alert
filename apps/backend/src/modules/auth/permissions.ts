@@ -31,6 +31,8 @@ export const PERMISSIONS = [
   'reporter:reveal_police',
   'officer:read_availability',
   'officer:update_own_duty',
+  'officer:track', // live position of officers on an active assignment, per case, audited
+  'police_dashboard:read',
   // Stations & staff
   'station:read',
   'station:manage',
@@ -99,6 +101,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'reporter:reveal_police',
     'officer:read_availability',
     'officer:update_own_duty',
+    'officer:track',
+    'police_dashboard:read',
     'station:read',
     'station:manage',
     'staff:manage',
@@ -115,6 +119,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'reporter:reveal_police',
     'officer:read_availability',
     'officer:update_own_duty',
+    'officer:track',
+    'police_dashboard:read',
     'station:read',
     ...EVERY_SIGNED_IN_USER,
   ],

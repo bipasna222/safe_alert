@@ -162,11 +162,28 @@ export function casesRoutes(cases: CasesService): RouteSpec[] {
     },
     {
       method: 'post',
+      path: '/police/cases/:id/start-verification',
+      operationId: 'startCaseVerification',
+      summary: 'Start verifying a new case',
+      description:
+        '`new` → `under_verification`: a dispatcher has picked the report up to check it. The citizen still sees "received". Audited.',
+      tags: T,
+      access: perm('police_case:triage'),
+      request: { params: idParamsSchema, body: emptyCaseBodySchema },
+      responses: {
+        200: caseResponse({ ...detailExample, status: 'under_verification', assignments: [] }),
+        404: notFound,
+        409: conflict,
+      },
+      handler: c.startVerification,
+    },
+    {
+      method: 'post',
       path: '/police/cases/:id/triage',
       operationId: 'triageCase',
-      summary: 'Triage: set priority and/or category',
+      summary: 'Verify / triage: set priority and/or category',
       description:
-        '`new` → `triaged`. Changing the priority of an open case is also done here. Audited.',
+        'On a `new` or `under_verification` case this VERIFIES it (→ `triaged`, shown to staff as "Verified"). Changing the priority of an open case is also done here. Audited.',
       tags: T,
       access: perm('police_case:triage'),
       request: {
@@ -188,7 +205,7 @@ export function casesRoutes(cases: CasesService): RouteSpec[] {
       operationId: 'assignCase',
       summary: 'Assign an officer',
       description:
-        'The officer must be an active police officer at the case’s station and **on duty**. At most one active primary officer per case is guaranteed by the database, so two dispatchers acting at once cannot both succeed: the loser gets `409 ALREADY_ASSIGNED`. The officer is notified and the citizen sees “A responder has been assigned.” Audited.',
+        'A non-SOS case must be verified first (`409 VERIFY_FIRST`). The officer must be an active police officer at the case’s station and **on duty**. At most one active primary officer per case is guaranteed by the database, so two dispatchers acting at once cannot both succeed: the loser gets `409 ALREADY_ASSIGNED`. The officer is notified and the citizen sees “A responder has been assigned.” Audited.',
       tags: T,
       access: perm('police_case:assign'),
       request: {
