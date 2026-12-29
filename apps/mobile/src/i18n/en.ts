@@ -302,6 +302,11 @@ export const en = {
   'severity.medium': 'Medium',
   'severity.high': 'High',
   'severity.life_threatening': 'Life-threatening',
+  'severity.unknown': 'Not stated',
+  'zoneSeverity.low': 'Low',
+  'zoneSeverity.moderate': 'Moderate',
+  'zoneSeverity.high': 'High',
+  'zoneSeverity.severe': 'Severe',
 
   // --- history + detail -----------------------------------------------------------------------
   'reports.title': 'My reports',
@@ -345,6 +350,10 @@ export const en = {
   'report.detail.refreshing': 'Updating…',
   'report.detail.notFound': 'This report could not be found.',
   'report.detail.privacyNote': 'Only you can see this report in the app.',
+  'report.detail.progress': 'Progress',
+  'report.detail.stepDone': '{step}: done',
+  'report.detail.stepCurrent': '{step}: current step',
+  'report.detail.stepUpcoming': '{step}: not yet',
   'status.received': 'Received',
   'status.under_review': 'Under review',
   'status.more_information_needed': 'More information needed',
