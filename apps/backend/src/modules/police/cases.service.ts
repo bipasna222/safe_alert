@@ -547,7 +547,7 @@ export function createCasesService(ctx: AppContext) {
     },
 
     /** Officer: accept the assignment. */
-    async acknowledge(auth: AuthContext, id: string) {
+    async acknowledge(auth: AuthContext, id: string, meta: Meta) {
       const doc = await loadCase(auth, id);
       const assignment = await activeAssignmentOf(auth, doc);
       if (assignment.status !== 'assigned')
@@ -566,6 +566,13 @@ export function createCasesService(ctx: AppContext) {
         author: actorOf(auth),
         note: 'Officer acknowledged the assignment',
         visibility: 'internal',
+      });
+      await recordAudit({
+        action: 'case.acknowledge',
+        actor: actorOf(auth),
+        target: { type: 'PoliceCase', id: doc._id },
+        summary: `Officer acknowledged ${assignment.role} assignment on case ${doc.caseNumber}`,
+        request: auditRequest(meta),
       });
       return detail(doc.toObject());
     },
@@ -624,6 +631,7 @@ export function createCasesService(ctx: AppContext) {
       auth: AuthContext,
       id: string,
       input: z.output<typeof fieldStatusBodySchema>,
+      meta: Meta,
     ) {
       const doc = await loadCase(auth, id);
       const assignment = await activeAssignmentOf(auth, doc);
@@ -666,11 +674,23 @@ export function createCasesService(ctx: AppContext) {
           body: message,
           related: { model: 'PoliceCase', id: doc._id },
         });
+      await recordAudit({
+        action: 'case.field_status',
+        actor: actorOf(auth),
+        target: { type: 'PoliceCase', id: doc._id },
+        summary: `Case ${doc.caseNumber}: ${from} → ${input.status}`,
+        request: auditRequest(meta),
+      });
       return detail(doc.toObject());
     },
 
     /** Primary officer: finish the work on scene. */
-    async resolve(auth: AuthContext, id: string, input: z.output<typeof resolveBodySchema>) {
+    async resolve(
+      auth: AuthContext,
+      id: string,
+      input: z.output<typeof resolveBodySchema>,
+      meta: Meta,
+    ) {
       const doc = await loadCase(auth, id);
       const assignment = await activeAssignmentOf(auth, doc);
       if (assignment.role !== 'primary')
@@ -710,6 +730,13 @@ export function createCasesService(ctx: AppContext) {
           body: TIMELINE_TEXT.resolved,
           related: { model: 'PoliceCase', id: doc._id },
         });
+      await recordAudit({
+        action: 'case.resolve',
+        actor: actorOf(auth),
+        target: { type: 'PoliceCase', id: doc._id },
+        summary: `Resolved case ${doc.caseNumber} (${input.outcomeCode})`,
+        request: auditRequest(meta),
+      });
       return detail(doc.toObject());
     },
 

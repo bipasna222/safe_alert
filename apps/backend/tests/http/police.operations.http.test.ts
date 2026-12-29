@@ -233,3 +233,37 @@ describe('GET /police/me/duty', () => {
     expect((await h.as(w.citizen).get('/police/me/duty')).status).toBe(403);
   });
 });
+
+describe('audit trail', () => {
+  it('records every assignment and status change of a case, by whom', async () => {
+    const w = await world();
+    const id = await report(w.citizen);
+    for (const [user, path, body] of [
+      [w.dispatcher, 'triage', { priority: 'high' }],
+      [w.dispatcher, 'assign', { officerId: w.officer.id }],
+      [w.officer, 'acknowledge', {}],
+      [w.officer, 'status', { status: 'en_route' }],
+      [w.officer, 'status', { status: 'on_scene' }],
+      [w.officer, 'resolve', { outcomeCode: 'resolved_on_scene', note: 'Both parties calmed.' }],
+      [w.dispatcher, 'close', {}],
+    ] as const) {
+      const res = await post(user, `${id}/${path}`, body);
+      expect(res.status, `${path}: ${JSON.stringify(res.body)}`).toBe(200);
+    }
+    const entries = await AuditLogModel.find({ targetId: id }).sort({ createdAt: 1, _id: 1 }).lean();
+    expect(entries.map((e) => e.action)).toEqual([
+      'case.triage',
+      'case.assign',
+      'case.acknowledge',
+      'case.field_status',
+      'case.field_status',
+      'case.resolve',
+      'case.close',
+    ]);
+    expect(entries.find((e) => e.action === 'case.resolve')?.actorRole).toBe('police_officer');
+    expect(entries.filter((e) => e.action === 'case.field_status').map((e) => e.summary)).toEqual([
+      expect.stringContaining('acknowledged → en_route'),
+      expect.stringContaining('en_route → on_scene'),
+    ]);
+  });
+});

@@ -82,7 +82,7 @@ export function createCasesController(cases: CasesService) {
       );
     },
     acknowledge: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(res, await cases.acknowledge(requireAuth(req), idOf(req)));
+      sendSuccess(res, await cases.acknowledge(requireAuth(req), idOf(req), clientMeta(req)));
     },
     decline: async (req: Request, res: Response): Promise<void> => {
       sendSuccess(
@@ -102,6 +102,7 @@ export function createCasesController(cases: CasesService) {
           requireAuth(req),
           idOf(req),
           getValidated<typeof fieldStatusBodySchema>(req, 'body'),
+          clientMeta(req),
         ),
       );
     },
@@ -112,6 +113,7 @@ export function createCasesController(cases: CasesService) {
           requireAuth(req),
           idOf(req),
           getValidated<typeof resolveBodySchema>(req, 'body'),
+          clientMeta(req),
         ),
       );
     },
