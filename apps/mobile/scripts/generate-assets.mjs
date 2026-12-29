@@ -31,7 +31,7 @@ function inCheck(x, y) {
 }
 
 /** RGBA image: `background` null = transparent; the mark occupies `scale` of the width. */
-function render(size, { background, scale }) {
+function render(size, { background, scale, silhouette = false }) {
   const px = new Uint8Array(size * size * 4);
   const SS = 4; // 4×4 supersampling for smooth edges
   for (let j = 0; j < size; j++) {
@@ -53,6 +53,10 @@ function render(size, { background, scale }) {
       if (background) {
         for (let c = 0; c < 3; c++) px[o + c] = Math.round(background[c] * (1 - aShield) + WHITE[c] * aShield);
         px[o + 3] = 255;
+      } else if (silhouette) {
+        // Android notification icon: white shield, check mark cut out (alpha only).
+        px[o] = px[o + 1] = px[o + 2] = 255;
+        px[o + 3] = Math.round(aShield * 255);
       } else {
         // Transparent canvas: white shield, check mark drawn in brand blue.
         const r = aMark === 0 ? 0 : 1 / aMark;
@@ -109,4 +113,6 @@ writeFileSync(join(out, 'icon.png'), render(1024, { background: BRAND, scale: 0.
 writeFileSync(join(out, 'adaptive-icon.png'), render(1024, { background: null, scale: 0.4 }));
 // Splash: transparent mark on the splash background colour.
 writeFileSync(join(out, 'splash-icon.png'), render(512, { background: null, scale: 0.9 }));
+// Android notification icon: monochrome silhouette.
+writeFileSync(join(out, 'notification-icon.png'), render(96, { background: null, scale: 0.9, silhouette: true }));
 console.log('assets written to', out);

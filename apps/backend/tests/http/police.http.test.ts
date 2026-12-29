@@ -69,6 +69,13 @@ async function report(citizen: TestUser, at = kathmandu, overrides: Record<strin
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body.data.id as string;
 }
+/** A citizen report that a station-A dispatcher has verified (non-SOS cases must be verified before assignment). */
+async function verified(w: World, at = kathmandu, overrides: Record<string, unknown> = {}) {
+  const id = await report(w.citizen, at, overrides);
+  const res = await h.as(w.dispatcherA).post(`/police/cases/${id}/triage`, { priority: 'medium' });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return id;
+}
 const sos = async (citizen: TestUser, at = kathmandu) =>
   (await h.as(citizen).post('/sos', { location: at })).body.data.id as string;
 
@@ -133,7 +140,7 @@ describe('dispatch queue and scoping', () => {
 
   it('shows an officer only the cases assigned to them', async () => {
     const w = await world();
-    const mine = await report(w.citizen);
+    const mine = await verified(w);
     const notMine = await report(w.citizen);
     await h.as(w.dispatcherA).post(`/police/cases/${mine}/assign`, { officerId: w.officer1.id });
 
@@ -153,7 +160,7 @@ describe('dispatch queue and scoping', () => {
 
   it('never exposes the citizen’s identity in any staff case payload', async () => {
     const w = await world();
-    const id = await report(w.citizen);
+    const id = await verified(w);
     await h.as(w.dispatcherA).post(`/police/cases/${id}/assign`, { officerId: w.officer1.id });
     const payloads = [
       await h.as(w.dispatcherA).get('/police/cases'),
@@ -212,7 +219,7 @@ describe('triage and assignment', () => {
 
   it('refuses unsuitable officers: off duty, other station, not an officer, unknown', async () => {
     const w = await world();
-    const id = await report(w.citizen);
+    const id = await verified(w);
     const assign = (officerId: string) =>
       h.as(w.dispatcherA).post(`/police/cases/${id}/assign`, { officerId });
 
@@ -226,13 +233,13 @@ describe('triage and assignment', () => {
     expect((await assign(w.citizen.id)).status).toBe(400);
     expect((await assign('0123456789abcdef01234567')).status).toBe(400);
     expect(await AssignmentModel.countDocuments()).toBe(0);
-    expect((await PoliceCaseModel.findById(id))?.status).toBe('new');
+    expect((await PoliceCaseModel.findById(id))?.status).toBe('triaged'); // unchanged by the refused attempts
   });
 
   it('guarantees a single primary officer even when two dispatchers assign at the same instant', async () => {
     const w = await world();
     const second = await h.signUp('dispatcher', { stationIds: [w.stationA._id] });
-    const id = await report(w.citizen);
+    const id = await verified(w);
     const [a, b] = await Promise.all([
       h.as(w.dispatcherA).post(`/police/cases/${id}/assign`, { officerId: w.officer1.id }),
       h.as(second).post(`/police/cases/${id}/assign`, { officerId: w.officer2.id }),
@@ -250,7 +257,7 @@ describe('triage and assignment', () => {
 
   it('supports support officers only after a primary exists, and rejects double assignment', async () => {
     const w = await world();
-    const id = await report(w.citizen);
+    const id = await verified(w);
     const early = await h
       .as(w.dispatcherA)
       .post(`/police/cases/${id}/assign`, { officerId: w.officer2.id, role: 'support' });
@@ -299,7 +306,7 @@ describe('triage and assignment', () => {
 
 describe('field workflow, seen from both sides', () => {
   async function assigned(w: World) {
-    const id = await report(w.citizen);
+    const id = await verified(w);
     await h.as(w.dispatcherA).post(`/police/cases/${id}/assign`, { officerId: w.officer1.id });
     return id;
   }
@@ -563,7 +570,7 @@ describe('field workflow, seen from both sides', () => {
 describe('notes', () => {
   it('are internal by default; only dispatchers/admins can write text the citizen sees', async () => {
     const w = await world();
-    const id = await report(w.citizen);
+    const id = await verified(w);
     await h.as(w.dispatcherA).post(`/police/cases/${id}/assign`, { officerId: w.officer1.id });
 
     expect(
@@ -619,7 +626,7 @@ describe('notes', () => {
 describe('reveal reporter (audited, justified)', () => {
   it('lets dispatchers and the assigned officer — with a reason — and tells the citizen', async () => {
     const w = await world();
-    const id = await report(w.citizen);
+    const id = await verified(w);
     await h.as(w.dispatcherA).post(`/police/cases/${id}/assign`, { officerId: w.officer1.id });
     const reason = 'Need to call the reporter for the exact entrance.';
 
@@ -675,7 +682,7 @@ describe('reveal reporter (audited, justified)', () => {
 describe('officer availability and duty', () => {
   it('shows dispatchers who is on duty, who is free and who is busy — only for their own stations', async () => {
     const w = await world();
-    const id = await report(w.citizen);
+    const id = await verified(w);
     await h.as(w.dispatcherA).post(`/police/cases/${id}/assign`, { officerId: w.officer1.id });
 
     const all = (await h.as(w.dispatcherA).get('/police/officers?limit=50')).body.data as Array<{
@@ -754,7 +761,7 @@ describe('officer availability and duty', () => {
       ).status,
     ).toBe(400);
 
-    const id = await report(w.citizen);
+    const id = await verified(w);
     await h.as(w.dispatcherA).post(`/police/cases/${id}/assign`, { officerId: rookie.id });
     const busy = await h.as(rookie).put('/police/me/duty', { dutyStatus: 'off_duty' });
     expect(busy.status).toBe(409);

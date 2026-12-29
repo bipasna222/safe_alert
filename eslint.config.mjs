@@ -29,7 +29,7 @@ export default tseslint.config(
     // Citizen mobile app (React Native). Same type-aware rules as the backend, plus the
     // React hooks rules (React Compiler-aware set).
     files: ['apps/mobile/**/*.{ts,tsx}'],
-    ignores: ['apps/mobile/android/**', 'apps/mobile/ios/**', 'apps/mobile/.expo/**'],
+    ignores: ['apps/mobile/android/**', 'apps/mobile/ios/**', 'apps/mobile/.expo/**', 'apps/mobile/contract/**'],
     extends: [tseslint.configs.recommendedTypeChecked, reactHooks.configs.flat['recommended-latest']],
     languageOptions: {
       parserOptions: {
@@ -51,7 +51,7 @@ export default tseslint.config(
     languageOptions: { globals: { Buffer: 'readonly', console: 'readonly' } },
   },
   {
-    files: ['apps/mobile/*.js'],
+    files: ['apps/mobile/*.js', 'apps/mobile/plugins/**/*.js'],
     languageOptions: { sourceType: 'commonjs', globals: { module: 'writable', require: 'readonly' } },
   },
   {

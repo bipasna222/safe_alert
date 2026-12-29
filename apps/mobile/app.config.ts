@@ -29,6 +29,9 @@ const plugins: NonNullable<ExpoConfig['plugins']> = [
     {
       locationWhenInUsePermission:
         'SafeAlert uses your location to pre-fill where an incident happened and to tell you about danger zones near you.',
+      // Foreground only: no "Always" prompt strings, no background location on either platform.
+      locationAlwaysAndWhenInUsePermission: false,
+      locationAlwaysPermission: false,
       isAndroidBackgroundLocationEnabled: false,
     },
   ],
@@ -40,7 +43,8 @@ const plugins: NonNullable<ExpoConfig['plugins']> = [
       microphonePermission: 'SafeAlert needs the microphone to record video and audio evidence.',
     },
   ],
-  ['expo-audio', { microphonePermission: 'SafeAlert needs the microphone to record audio evidence.' }],
+  // Audio evidence is recorded in the foreground only: no background audio mode or foreground service.
+  ['expo-audio', { microphonePermission: 'SafeAlert needs the microphone to record audio evidence.', enableBackgroundPlayback: false, enableBackgroundRecording: false }],
   [
     'expo-build-properties',
     {
@@ -51,7 +55,15 @@ const plugins: NonNullable<ExpoConfig['plugins']> = [
     },
   ],
 ];
-if (firebaseEnabled) plugins.push('@react-native-firebase/app', '@react-native-firebase/messaging');
+if (firebaseEnabled) {
+  // Android status-bar icon for pushes: a white silhouette (assets/notification-icon.png).
+  const notificationIcon = { icon: './assets/notification-icon.png', color: '#0B3B66' };
+  plugins.push(
+    '@react-native-firebase/app',
+    ['@react-native-firebase/messaging', { android: { notificationIcon: notificationIcon.icon, notificationColor: notificationIcon.color } }],
+    ['./plugins/withNotificationIcon', notificationIcon],
+  );
+}
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -85,6 +97,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'INTERNET',
       'ACCESS_NETWORK_STATE',
     ],
+    // Added by dependencies but not needed: photos/videos come through the system picker.
+    blockedPermissions: ['android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'],
     ...(process.env.GOOGLE_MAPS_API_KEY
       ? { config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_API_KEY } } }
       : {}),
