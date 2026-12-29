@@ -10,12 +10,14 @@ import {
   type LocationPermission,
 } from './locationService';
 
+const readPermission = () => getLocationPermission().catch((): LocationPermission => ({ state: 'denied', approximate: false }));
+
 /** Permission state that re-checks when the app returns from Settings. */
 export function useLocationPermission() {
   const [permission, setPermission] = useState<LocationPermission | null>(null);
 
   const refresh = useCallback(async () => {
-    const next = await getLocationPermission().catch((): LocationPermission => ({ state: 'denied', approximate: false }));
+    const next = await readPermission();
     setPermission(next);
     return next;
   }, []);
@@ -27,12 +29,20 @@ export function useLocationPermission() {
   }, []);
 
   useEffect(() => {
-    void refresh();
+    let active = true;
+    const sync = () =>
+      void readPermission().then((next) => {
+        if (active) setPermission(next);
+      });
+    sync();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
+      if (state === 'active') sync();
     });
-    return () => subscription.remove();
-  }, [refresh]);
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
 
   return { permission, refresh, request };
 }

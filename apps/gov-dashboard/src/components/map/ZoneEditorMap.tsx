@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import { Eraser, Flag, MousePointer2, Plus, Undo2 } from 'lucide-react';
-import { useEffect, type Dispatch } from 'react';
+import { useEffect, useRef, type Dispatch } from 'react';
 import { MapContainer, Marker, Polygon, Polyline, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import type { GovReport, Zone } from '../../api/types';
 import { NEPAL_CENTER, type LngLat } from '../../lib/geo';
@@ -28,14 +28,20 @@ function Interactions({ state, dispatch, readOnly }: { state: EditorState; dispa
   return null;
 }
 
-function FitToPolygons({ polygons }: { polygons: LngLat[][] }) {
+/** Frames the loaded shape (or the focus point) once. Never moves the view while someone is drawing. */
+function FitToPolygons({ polygons, focus }: { polygons: LngLat[][]; focus?: LngLat | undefined }) {
   const map = useMap();
-  const key = polygons.length === 0 ? '' : 'has';
+  const framed = useRef(false);
+  const focusKey = focus?.join(',') ?? '';
   useEffect(() => {
+    if (framed.current) return;
     const pts = polygons.flat().map(ll);
-    if (pts.length >= 2) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fit once when a zone is first loaded, never while the user is drawing
-  }, [key, map]);
+    if (pts.length >= 2) {
+      map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15 });
+      framed.current = true;
+    } else if (focus && polygons.length === 0) map.setView(ll(focus), 13);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- frame on load / when the focus point arrives, not on every edit
+  }, [map, focusKey, polygons.length === 0]);
   return null;
 }
 
@@ -48,15 +54,17 @@ export interface ZoneEditorMapProps {
   /** Other zones, shown faintly for context. */
   otherZones?: Zone[];
   height?: string;
+  /** Where to look when there is no polygon yet (e.g. the report the zone was started from). Only moves the view. */
+  focus?: LngLat | undefined;
 }
 
-export function ZoneEditorMap({ state, dispatch, readOnly = false, reports = [], otherZones = [], height = '32rem' }: ZoneEditorMapProps) {
+export function ZoneEditorMap({ state, dispatch, readOnly = false, reports = [], otherZones = [], height = '32rem', focus }: ZoneEditorMapProps) {
   return (
     <div style={{ height }} className="overflow-hidden rounded-lg border border-slate-300" data-testid="zone-editor-map">
       <MapContainer center={NEPAL_CENTER} zoom={7} className="h-full w-full" doubleClickZoom={false}>
         <TileLayer url={TILE_URL} attribution={ATTRIBUTION} />
         <Interactions state={state} dispatch={dispatch} readOnly={readOnly} />
-        <FitToPolygons polygons={state.polygons} />
+        <FitToPolygons polygons={state.polygons} focus={focus} />
         {otherZones.map((z) => (z.geometry ? toLeafletPolygons(z.geometry).map((p, i) => <Polygon key={`${z.id}-${i}`} positions={p} interactive={false} pathOptions={{ color: ZONE_COLOR[z.effectiveStatus] ?? '#64748b', weight: 1, fillOpacity: 0.05, dashArray: '4 4' }} />) : null))}
         {reports.map((r) => <Marker key={r.id} position={[r.incidentLocation.coordinates[1], r.incidentLocation.coordinates[0]]} icon={refIcon(STATUS_COLOR[r.status] ?? '#64748b')} interactive={false} />)}
         {state.polygons.map((ring, p) =>

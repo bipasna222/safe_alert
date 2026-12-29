@@ -180,7 +180,7 @@ export class ApiClient {
     if (!parsed.success) {
       throw new ApiError(response.status, 'BAD_RESPONSE', `Unexpected response from ${path}`, parsed.error.issues);
     }
-    return { data: parsed.data as z.output<S>, meta: envelope.meta, status: response.status, headers: response.headers };
+    return { data: parsed.data, meta: envelope.meta, status: response.status, headers: response.headers };
   }
 
   /** The current session, refreshed first if the access token is about to expire. */
@@ -271,7 +271,7 @@ async function readEnvelope(response: Response): Promise<Envelope | null> {
     const text = await response.text();
     if (!text) return null;
     const parsed: unknown = JSON.parse(text);
-    return parsed && typeof parsed === 'object' ? (parsed as Envelope) : null;
+    return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
   }

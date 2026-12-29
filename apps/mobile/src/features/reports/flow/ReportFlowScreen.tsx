@@ -1,5 +1,5 @@
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Alert, Pressable } from 'react-native';
 import { Icon } from '@/components';
 import { useT } from '@/i18n';
@@ -24,20 +24,19 @@ export const isDraftDirty = (draft: ReportDraft): boolean =>
 function DiscardGuard({ navigation }: { navigation: Props['navigation'] }) {
   const t = useT();
   const { draft, isExitAllowed } = useReportFlow();
-  const dirty = useRef(false);
-  dirty.current = isDraftDirty(draft);
+  const dirty = isDraftDirty(draft);
 
   useEffect(
     () =>
       navigation.addListener('beforeRemove', (event) => {
-        if (!dirty.current || isExitAllowed()) return;
+        if (!dirty || isExitAllowed()) return;
         event.preventDefault();
         Alert.alert(t('report.review.discardTitle'), t('report.review.discardBody'), [
           { text: t('report.review.keep'), style: 'cancel' },
           { text: t('report.review.discard'), style: 'destructive', onPress: () => navigation.dispatch(event.data.action) },
         ]);
       }),
-    [navigation, isExitAllowed, t],
+    [navigation, dirty, isExitAllowed, t],
   );
   return null;
 }

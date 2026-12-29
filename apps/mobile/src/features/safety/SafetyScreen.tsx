@@ -2,7 +2,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@/api';
 import { queryKeys } from '@/app/queryClient';
@@ -26,11 +26,14 @@ export const tipText = (t: Translate, key: Parameters<Translate>[0]) =>
 export function SafetyScreen({ route, navigation }: Props) {
   const { t, language } = useI18n();
   const { colors } = useTheme();
-  const [open, setOpen] = useState<SafetyTopic | null>(route.params?.topic ?? null);
-
-  useEffect(() => {
-    if (route.params?.topic) setOpen(route.params.topic);
-  }, [route.params?.topic]);
+  const requested = route.params?.topic;
+  const [open, setOpen] = useState<SafetyTopic | null>(requested ?? null);
+  // Opening the tab with a topic (e.g. from a warning) expands that topic.
+  const [lastRequested, setLastRequested] = useState(requested);
+  if (requested !== lastRequested) {
+    setLastRequested(requested);
+    if (requested) setOpen(requested);
+  }
 
   const zones = useQuery({ queryKey: queryKeys.zonesActive, queryFn: () => api.zones.active({ limit: 20 }) });
 

@@ -99,7 +99,7 @@ export function apiFieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError) || error.code !== 'VALIDATION_FAILED') return {};
   const out: Record<string, string> = {};
   for (const issue of detailIssues(error)) {
-    const rawPath = Array.isArray(issue.path) ? issue.path[0] : issue.path;
+    const rawPath: unknown = Array.isArray(issue.path) ? (issue.path as unknown[])[0] : issue.path;
     const field = typeof rawPath === 'string' ? rawPath.split('.')[0] : undefined;
     if (!field || field in out) continue;
     const key = typeof issue.code === 'string' ? DETAIL_CODE_KEYS[issue.code] : undefined;

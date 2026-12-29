@@ -26,7 +26,7 @@ export function useUnreadCount() {
   });
 }
 
-function markLocally(pages: { pages: { items: AppNotification[] }[] } | undefined, id: string | 'all') {
+function markLocally(pages: { pages: { items: AppNotification[] }[] } | undefined, /** A notification id, or 'all'. */ id: string) {
   if (!pages) return pages;
   const now = new Date().toISOString();
   return {

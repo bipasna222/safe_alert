@@ -30,8 +30,8 @@ export function useMyReports(filter: ReportFilter) {
   const active = filter === 'all' ? [disaster, police] : filter === 'disaster' ? [disaster] : [police];
 
   const merged = useMemo(() => {
-    if (filter === 'disaster') return { items: disasterItems as Report[], needs: disaster.hasNextPage ? (['disaster'] as const) : [], hasMore: disaster.hasNextPage };
-    if (filter === 'police') return { items: policeItems as Report[], needs: police.hasNextPage ? (['police'] as const) : [], hasMore: police.hasNextPage };
+    if (filter === 'disaster') return { items: disasterItems, needs: disaster.hasNextPage ? (['disaster'] as const) : [], hasMore: disaster.hasNextPage };
+    if (filter === 'police') return { items: policeItems, needs: police.hasNextPage ? (['police'] as const) : [], hasMore: police.hasNextPage };
     return mergeReportSources({ items: disasterItems, hasMore: disaster.hasNextPage }, { items: policeItems, hasMore: police.hasNextPage });
   }, [filter, disasterItems, policeItems, disaster.hasNextPage, police.hasNextPage]);
 

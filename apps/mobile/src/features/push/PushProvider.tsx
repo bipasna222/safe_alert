@@ -28,7 +28,7 @@ interface PushValue {
   requestPermission: () => Promise<void>;
 }
 
-const PushContext = createContext<PushValue>({ permission: null, requestPermission: async () => undefined });
+const PushContext = createContext<PushValue>({ permission: null, requestPermission: () => Promise.resolve() });
 
 const toBackend = (permission: PushPermission) => (permission === 'granted' ? 'granted' : permission === 'denied' ? 'denied' : 'not_determined');
 
@@ -64,7 +64,9 @@ export function PushProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [permission, setPermission] = useState<PushPermission | null>(null);
   const permissionRef = useRef<PushPermission | null>(null);
-  permissionRef.current = permission;
+  useEffect(() => {
+    permissionRef.current = permission;
+  }, [permission]);
   const signedIn = status === 'signedIn';
 
   const registerDevice = useCallback(
@@ -111,10 +113,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
 
   // Permission + registration after sign-in.
   useEffect(() => {
-    if (!signedIn) {
-      setPermission(null);
-      return;
-    }
+    if (!signedIn) return;
     let active = true;
     void (async () => {
       const asked = await prefs.hasAskedPush();
@@ -174,7 +173,9 @@ export function PushProvider({ children }: { children: ReactNode }) {
     if (next !== 'unavailable') await registerDevice();
   }, [registerDevice]);
 
-  const value = useMemo(() => ({ permission, requestPermission }), [permission, requestPermission]);
+  // Nothing is known about push for a signed-out person (and a previous value must not leak).
+  const visiblePermission = signedIn ? permission : null;
+  const value = useMemo(() => ({ permission: visiblePermission, requestPermission }), [visiblePermission, requestPermission]);
   return <PushContext.Provider value={value}>{children}</PushContext.Provider>;
 }
 

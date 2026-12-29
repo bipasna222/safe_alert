@@ -103,15 +103,15 @@ export const pushService = {
   async initialNotification(): Promise<IncomingPush | null> {
     const m = messaging();
     if (!m) return null;
-    return (await getInitialNotification(m).catch(() => null)) as IncomingPush | null;
+    return getInitialNotification(m).catch(() => null);
   },
 
   subscribe(handlers: { onForeground: (message: IncomingPush) => void; onOpened: (message: IncomingPush) => void; onToken: (token: string) => void }): () => void {
     const m = messaging();
     if (!m) return () => undefined;
     const unsubscribers = [
-      onMessage(m, (message) => handlers.onForeground(message as IncomingPush)),
-      onNotificationOpenedApp(m, (message) => handlers.onOpened(message as IncomingPush)),
+      onMessage(m, handlers.onForeground),
+      onNotificationOpenedApp(m, handlers.onOpened),
       onTokenRefresh(m, handlers.onToken),
     ];
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
@@ -126,5 +126,5 @@ export const pushService = {
 export function registerBackgroundPushHandler(): void {
   const m = messaging();
   if (!m) return;
-  setBackgroundMessageHandler(m, async () => undefined);
+  setBackgroundMessageHandler(m, () => Promise.resolve());
 }

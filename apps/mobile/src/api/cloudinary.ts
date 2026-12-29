@@ -114,7 +114,7 @@ export function uploadToCloudinary(file: LocalMedia, onProgress?: (fraction: num
           onProgress?.(1);
           resolve(toMediaInput(file.kind, body));
         } catch (error) {
-          reject(error);
+          reject(error instanceof Error ? error : new UploadError('Unexpected upload response', 'bad_response'));
         }
         return;
       }

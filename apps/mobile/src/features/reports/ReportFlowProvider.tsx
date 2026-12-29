@@ -38,7 +38,9 @@ export function ReportFlowProvider({ kind, children }: { kind: ReportKind; child
   const [draft, dispatch] = useReducer(draftReducer, kind, (k) => createDraft(k));
   const uploads = useRef(new Map<string, UploadHandle>());
   const draftRef = useRef(draft);
-  draftRef.current = draft;
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
   const exitAllowed = useRef(false);
   const allowExit = useCallback(() => {
     exitAllowed.current = true;
