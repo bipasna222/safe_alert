@@ -10,6 +10,16 @@ import { GovernmentAuthorityModel } from '../../src/modules/government/governmen
 import { PoliceOfficerModel } from '../../src/modules/police/policeOfficer.model.js';
 import { PoliceStationModel } from '../../src/modules/police/policeStation.model.js';
 import { testConfig, type TestConfigOverrides } from './factories.js';
+import type { PushSender } from '../../src/modules/push/push.sender.js';
+import type { RealtimeHub } from '../../src/modules/realtime/realtime.hub.js';
+
+export interface HarnessOptions {
+  /** Enables push with this sender (default: push disabled, as PUSH_PROVIDER=disabled). */
+  pushSender?: PushSender;
+  realtime?: RealtimeHub;
+  /** Server clock (default: real time). */
+  now?: () => Date;
+}
 
 /** Captures one-time codes instead of sending them, so tests can complete the reset flow. */
 export class CapturingOtpSender implements OtpSender {
@@ -39,7 +49,7 @@ export interface TestUser {
 let counter = 0;
 export const PASSWORD = 'correct-horse-battery-staple';
 
-export function createHarness(overrides: TestConfigOverrides = {}) {
+export function createHarness(overrides: TestConfigOverrides = {}, options: HarnessOptions = {}) {
   const otp = new CapturingOtpSender();
   // Anything the server logs at error level (an unexpected 500, a swallowed timeline write, …)
   // is collected, and the test fails if any appear — silent failures must not pass tests.
@@ -58,6 +68,11 @@ export function createHarness(overrides: TestConfigOverrides = {}) {
     logger,
     checkDatabase: async () => true,
     otpSender: otp,
+    // Pushes are sent only when a test drains the queue, so assertions are deterministic.
+    autoDispatch: false,
+    ...(options.pushSender ? { pushSender: options.pushSender } : {}),
+    ...(options.realtime ? { realtime: options.realtime } : {}),
+    ...(options.now ? { now: options.now } : {}),
   });
   const api = request(application.app);
   const { ctx } = application;

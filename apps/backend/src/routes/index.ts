@@ -54,7 +54,7 @@ export function buildRegistry(ctx: AppContext, deps: HealthDependencies): RouteR
   registry.addAll(auditRoutes());
   registry.addAll(reportsRoutes(createReportsService(ctx), limiters));
   registry.addAll(govReportsRoutes(createGovReportsService(ctx)));
-  registry.addAll(casesRoutes(createCasesService(ctx)));
+  registry.addAll(casesRoutes(createCasesService(ctx), ctx.realtime));
   registry.addAll(policeOperationsRoutes(createPoliceOperationsService(ctx)));
   registry.addAll(locationRoutes(createLocationService(ctx)));
   registry.addAll(alertsRoutes(createAlertsService(ctx)));

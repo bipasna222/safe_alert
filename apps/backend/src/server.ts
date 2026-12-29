@@ -1,11 +1,17 @@
-import type { Server } from 'node:http';
-import { createApp } from './app.js';
+import { createServer } from 'node:http';
+import { createApplication } from './app.js';
 import { ConfigError, loadConfig } from './config/env.js';
 import { connectDatabase, disconnectDatabase, pingDatabase } from './db/connection.js';
+import { startScheduler } from './jobs/scheduler.js';
 import './models/index.js'; // register every model before the first request
+import { createAlertsService } from './modules/alerts/alerts.service.js';
+import { createSocketServer } from './modules/realtime/socket.gateway.js';
 import { createLogger } from './utils/logger.js';
 
-/** Process entrypoint: validate config → connect DB → listen → shut down gracefully. */
+/**
+ * Process entrypoint: validate config → connect DB → listen (HTTP + Socket.IO) → start
+ * background jobs (push delivery, alert expiry) → shut down gracefully.
+ */
 async function main(): Promise<void> {
   let config;
   try {
@@ -21,9 +27,15 @@ async function main(): Promise<void> {
   const logger = createLogger(config);
   await connectDatabase(config, logger);
 
-  const app = createApp({ config, logger, checkDatabase: pingDatabase });
-  const server: Server = app.listen(config.port, () => {
-    logger.info({ port: config.port, env: config.env }, 'SafeAlert API listening');
+  const { app, ctx } = createApplication({ config, logger, checkDatabase: pingDatabase });
+  const server = createServer(app);
+  const io = createSocketServer(server, ctx);
+  const stopJobs = startScheduler(ctx, createAlertsService(ctx));
+  server.listen(config.port, () => {
+    logger.info(
+      { port: config.port, env: config.env, push: config.push.provider },
+      'SafeAlert API listening (REST + Socket.IO)',
+    );
   });
 
   let shuttingDown = false;
@@ -34,10 +46,14 @@ async function main(): Promise<void> {
     // Force exit if connections do not drain in time.
     const timer = setTimeout(() => process.exit(1), 10_000);
     timer.unref();
-    server.close(() => {
-      disconnectDatabase()
-        .catch((err: unknown) => logger.error({ err }, 'error while closing MongoDB'))
-        .finally(() => process.exit(exitCode));
+    // Let a running push batch finish recording its results before the database closes.
+    void stopJobs().finally(() => {
+      // Closes every socket and then the HTTP server.
+      void io.close(() => {
+        disconnectDatabase()
+          .catch((err: unknown) => logger.error({ err }, 'error while closing MongoDB'))
+          .finally(() => process.exit(exitCode));
+      });
     });
   };
 

@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { AppContext } from '../../context.js';
 import type { AuthContext } from '../../middleware/authenticate.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../errors/AppError.js';
+import { densifyForQuery } from '../../utils/geo.js';
 import { paginate } from '../../utils/pagination.js';
 import { auditRequest, recordAudit } from '../audit/audit.service.js';
 import { DeviceTokenModel } from '../notifications/deviceToken.model.js';
@@ -129,11 +130,16 @@ export function createAlertsService(ctx: AppContext) {
     return found;
   }
 
-  /** Citizens whose fresh position lies inside the zone polygon (MongoDB 2dsphere `$geoWithin`). */
+  /**
+   * Citizens whose fresh position lies inside the zone polygon (MongoDB 2dsphere `$geoWithin`).
+   * Boundary rule: a position exactly on the edge counts as inside (an edge shared by two zones
+   * belongs to both). The query polygon is densified so that it matches the polygon as drawn
+   * (see densifyForQuery: otherwise long edges are bent by up to hundreds of metres).
+   */
   async function insideRecipients(geometry: IAffectedArea['geometry']): Promise<Recipient[]> {
     const since = new Date(ctx.now().getTime() - FRESH_LOCATION_MINUTES * 60_000);
     const positions = await UserLocationModel.find({
-      location: trusted({ $geoWithin: { $geometry: geometry } }),
+      location: trusted({ $geoWithin: { $geometry: densifyForQuery(geometry) } }),
       capturedAt: trusted({ $gte: since }),
     })
       .select('user')

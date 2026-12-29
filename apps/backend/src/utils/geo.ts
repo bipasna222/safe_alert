@@ -315,3 +315,51 @@ export function geodesicAreaKm2(geometry: PolygonalGeometry): number {
     return total + ringAreaKm2(exterior) - holes.reduce((sum, hole) => sum + ringAreaKm2(hole), 0);
   }, 0);
 }
+
+/** Longest edge, in degrees, left in a geometry used to QUERY who is inside a zone. */
+export const QUERY_MAX_SEGMENT_DEG = 0.01;
+
+/**
+ * Splits long edges so that MongoDB's GEODESIC edges coincide with the STRAIGHT edges an
+ * official drew on the map.
+ *
+ * Why it matters: MongoDB's 2dsphere `$geoWithin` joins two vertices by the great-circle arc,
+ * not the straight lat/lng line shown on the dashboard map and used by the phone's local check.
+ * In the northern hemisphere an east-west edge bulges toward the pole: for a 2° (~200 km) wide
+ * zone at 28°N the arc runs ~400 m north of the drawn line. So without this, people up to
+ * ~400 m INSIDE a drawn southern boundary would not be alerted, while people outside a northern
+ * boundary would be. The bulge grows with the square of the edge length, so with edges of
+ * ≤ 0.01° (~1 km) it is about a centimetre.
+ *
+ * Interpolation is linear in longitude/latitude (what the map and the app draw). The stored
+ * zone is untouched; only the query geometry is densified. The result stays bounded: an edge
+ * is split into at most `maxPieces` parts.
+ */
+export function densifyForQuery(
+  geometry: PolygonalGeometry,
+  maxSegmentDeg: number = QUERY_MAX_SEGMENT_DEG,
+  maxPieces = 1000,
+): PolygonalGeometry {
+  const densifyRing = (ring: Ring): Ring => {
+    const out: Ring = [];
+    for (let i = 0; i < ring.length - 1; i++) {
+      const [lng1, lat1] = ring[i] as Position;
+      const [lng2, lat2] = ring[i + 1] as Position;
+      const length = Math.max(Math.abs(lng2 - lng1), Math.abs(lat2 - lat1));
+      const pieces = Math.min(maxPieces, Math.max(1, Math.ceil(length / maxSegmentDeg)));
+      for (let k = 0; k < pieces; k++) {
+        const t = k / pieces;
+        out.push([lng1 + (lng2 - lng1) * t, lat1 + (lat2 - lat1) * t]);
+      }
+    }
+    out.push([...(ring[ring.length - 1] as Position)] as Position);
+    return out;
+  };
+  const densifyPolygon = (polygon: PolygonCoordinates): PolygonCoordinates => polygon.map(densifyRing);
+  return geometry.type === 'Polygon'
+    ? { type: 'Polygon', coordinates: densifyPolygon(geometry.coordinates as PolygonCoordinates) }
+    : {
+        type: 'MultiPolygon',
+        coordinates: (geometry.coordinates as MultiPolygonCoordinates).map(densifyPolygon),
+      };
+}

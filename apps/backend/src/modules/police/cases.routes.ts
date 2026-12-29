@@ -1,3 +1,4 @@
+import type { RealtimeHub } from '../realtime/realtime.hub.js';
 import type { RouteSpec } from '../../openapi/registry.js';
 import { okBody } from '../../openapi/schemas.js';
 import { revealedContactSchema } from '../government/govReports.dto.js';
@@ -93,8 +94,8 @@ const conflict = {
     '`INVALID_TRANSITION`, `CONFLICT_STATE` (someone changed the case first), or a specific code such as `ALREADY_ASSIGNED`',
 };
 
-export function casesRoutes(cases: CasesService): RouteSpec[] {
-  const c = createCasesController(cases);
+export function casesRoutes(cases: CasesService, realtime?: RealtimeHub): RouteSpec[] {
+  const c = createCasesController(cases, realtime);
   const T = ['Police cases'];
   const perm = (
     permission:

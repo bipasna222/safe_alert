@@ -20,8 +20,10 @@ import type {
   triageBodySchema,
 } from './cases.validation.js';
 import { officersService } from './officers.service.js';
+import type { RealtimeHub } from '../realtime/realtime.hub.js';
+import { broadcastOfficerDuty, broadcastOfficerLocation } from './officerBroadcast.js';
 
-export function createCasesController(cases: CasesService) {
+export function createCasesController(cases: CasesService, realtime?: RealtimeHub) {
   const idOf = (req: Request) => getValidated<typeof idParamsSchema>(req, 'params').id;
   return {
     list: async (req: Request, res: Response): Promise<void> => {
@@ -170,13 +172,25 @@ export function createCasesController(cases: CasesService) {
       sendSuccess(res, await officersService.getOwnDuty(requireAuth(req)));
     },
     updateDuty: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(
-        res,
-        await officersService.updateOwnDuty(
-          requireAuth(req),
-          getValidated<typeof dutyBodySchema>(req, 'body'),
-        ),
-      );
+      const auth = requireAuth(req);
+      const body = getValidated<typeof dutyBodySchema>(req, 'body');
+      const officer = await officersService.updateOwnDuty(auth, body);
+      // Live dashboards: only officers' positions are shared, as in the REST officer list.
+      if (realtime && auth.role === 'police_officer') {
+        broadcastOfficerDuty(realtime, officer.stationIds, {
+          officerId: String(auth.userId),
+          dutyStatus: officer.dutyStatus as 'on_duty' | 'off_duty' | 'on_leave',
+        });
+        if (body.location && body.dutyStatus === 'on_duty') {
+          broadcastOfficerLocation(realtime, officer.stationIds, {
+            officerId: String(auth.userId),
+            location: { type: 'Point', coordinates: [body.location.longitude, body.location.latitude] },
+            ...(body.location.accuracyMeters !== undefined ? { accuracyMeters: body.location.accuracyMeters } : {}),
+            locationAt: new Date().toISOString(),
+          });
+        }
+      }
+      sendSuccess(res, officer);
     },
   };
 }
