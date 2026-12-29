@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+# Mobile (added later)
+ios/Pods/
+android/.gradle/
+android/app/build/
