@@ -215,3 +215,21 @@ describe('GET /police/officers/:id/assignments', () => {
     expect((await h.as(w.officer).get(`/police/officers/${w.officer.id}/assignments`)).status).toBe(403);
   });
 });
+
+describe('GET /police/me/duty', () => {
+  it('lets an officer read their own duty status and position, (citizens cannot)', async () => {
+    const w = await world();
+    const mine = await h.as(w.officer).get('/police/me/duty');
+    expect(mine.status).toBe(200);
+    expect(mine.headers['cache-control']).toContain('no-store');
+    expect(mine.body.data).toMatchObject({ id: w.officer.id, dutyStatus: 'on_duty' });
+    expect(mine.body.data.lastLocation).toBeDefined();
+
+    expect((await h.as(w.officer).put('/police/me/duty').send({ dutyStatus: 'off_duty' })).status).toBe(200);
+    const off = (await h.as(w.officer).get('/police/me/duty')).body.data;
+    expect(off.dutyStatus).toBe('off_duty');
+    expect(off.lastLocation).toBeUndefined();
+
+    expect((await h.as(w.citizen).get('/police/me/duty')).status).toBe(403);
+  });
+});

@@ -100,6 +100,14 @@ export const officersService = {
     };
   },
 
+  /** The officer's own record, including the position they last shared (theirs to see). */
+  async getOwnDuty(auth: AuthContext) {
+    const profile = await PoliceOfficerModel.findOne({ user: auth.userId }).lean();
+    if (!profile) throw new NotFoundError('You have no police profile', 'NO_POLICE_PROFILE');
+    const [dto] = await toOfficerDtos([profile], { includeLocation: true });
+    return dto as OfficerDto;
+  },
+
   async updateOwnDuty(auth: AuthContext, input: z.output<typeof dutyBodySchema>) {
     const profile = await PoliceOfficerModel.findOne({ user: auth.userId });
     if (!profile) throw new NotFoundError('You have no police profile', 'NO_POLICE_PROFILE');

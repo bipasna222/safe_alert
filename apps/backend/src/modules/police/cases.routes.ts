@@ -475,6 +475,32 @@ export function casesRoutes(cases: CasesService): RouteSpec[] {
       handler: c.listOfficers,
     },
     {
+      method: 'get',
+      path: '/police/me/duty',
+      operationId: 'getMyDuty',
+      summary: 'My duty status and last shared position',
+      description: 'The signed-in officer’s own record. The position is present only while on duty.',
+      tags: ['Officers'],
+      access: { type: 'permission', permission: 'officer:update_own_duty' },
+      responses: {
+        200: {
+          description: 'My officer record',
+          schema: officerSchema,
+          example: okBody({
+            id: '6772a1f2c4e1b2a3d4e5f9e2',
+            displayName: 'Hari Karki',
+            badgeNumber: 'NP-20871',
+            stationIds: ['6772a1f2c4e1b2a3d4e5f6d4'],
+            dutyStatus: 'off_duty',
+            activeAssignments: 0,
+            available: false,
+          }),
+        },
+        404: { description: '`NO_POLICE_PROFILE`' },
+      },
+      handler: c.getDuty,
+    },
+    {
       method: 'put',
       path: '/police/me/duty',
       operationId: 'updateMyDuty',

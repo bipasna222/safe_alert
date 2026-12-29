@@ -52,6 +52,7 @@ export const cases = {
 export const officers = {
   list: (filters: { stationId?: string; dutyStatus?: string; available?: 'true' | 'false'; cursor?: string; limit?: number } = {}) => page<Officer>(api.get<Officer[]>('/police/officers', { limit: 100, ...filters })),
   history: (id: string, cursor?: string) => page<OfficerAssignment>(api.get<OfficerAssignment[]>(`/police/officers/${id}/assignments`, { limit: 25, ...(cursor ? { cursor } : {}) })),
+  myDuty: async () => (await api.get<Officer>('/police/me/duty')).data,
   setDuty: async (dutyStatus: Officer['dutyStatus'], location?: { longitude: number; latitude: number; accuracyMeters?: number }) =>
     (await request<Officer>('PUT', '/police/me/duty', { body: { dutyStatus, ...(location ? { location } : {}) } })).data,
 };

@@ -163,6 +163,10 @@ export function createCasesController(cases: CasesService) {
       );
       sendSuccess(res, page.items, { meta: page.meta });
     },
+    getDuty: async (req: Request, res: Response): Promise<void> => {
+      noStore(res);
+      sendSuccess(res, await officersService.getOwnDuty(requireAuth(req)));
+    },
     updateDuty: async (req: Request, res: Response): Promise<void> => {
       sendSuccess(
         res,
