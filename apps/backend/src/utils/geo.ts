@@ -163,6 +163,7 @@ export function validatePolygonalGeometry(input: unknown): GeometryCheck {
     geometry.type === 'Polygon' ? [geometry.coordinates] : (geometry.coordinates as unknown[]);
 
   const segments: Segment[] = [];
+  const zeroAreaRings: string[] = [];
   let vertexCount = 0;
   let ringId = 0;
 
@@ -200,10 +201,9 @@ export function validatePolygonalGeometry(input: unknown): GeometryCheck {
           return;
         }
       }
-      if (signedPlanarArea(typedRing) === 0) {
-        errors.push(`${label}: ring has zero area`);
-        return;
-      }
+      // Reported only if no self-intersection is found: a symmetric "bow-tie" also sums to
+      // zero area, and "self-intersection" is the message that helps the person drawing it.
+      if (signedPlanarArea(typedRing) === 0) zeroAreaRings.push(label);
 
       vertexCount += typedRing.length - 1;
       const segmentCount = typedRing.length - 1;
@@ -244,6 +244,10 @@ export function validatePolygonalGeometry(input: unknown): GeometryCheck {
         break outer;
       }
     }
+  }
+
+  if (errors.length === 0) {
+    for (const label of zeroAreaRings) errors.push(`${label}: ring has zero area`);
   }
 
   // Each hole must lie inside its exterior ring.

@@ -52,7 +52,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const userSchema = new Schema<IUser>(
   {
-    role: { type: String, enum: USER_ROLES, required: true, index: true },
+    role: { type: String, enum: USER_ROLES, required: true },
     orgType: { type: String, enum: ORG_TYPES, required: true },
     phone: {
       type: String,

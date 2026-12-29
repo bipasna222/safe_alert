@@ -1,5 +1,5 @@
 import type { Model, QueryFilter, Require_id } from 'mongoose';
-import { Types } from 'mongoose';
+import { Types, trusted } from 'mongoose';
 import { z } from 'zod';
 import { ValidationError } from '../errors/AppError.js';
 
@@ -151,13 +151,16 @@ export async function paginate<TDoc>(
   if (params.cursor) {
     const cursor = decodeCursor(params.cursor, { sortBy: params.sortBy, order: params.order });
     const id = new Types.ObjectId(cursor.id);
+    // `trusted()` marks these operator objects as server-built, so the global sanitizeFilter
+    // (which neutralises `$` operators coming from user input) leaves them intact. The values
+    // inside come from a decoded and type-checked cursor, never raw input.
     const after =
       params.sortBy === '_id'
-        ? { _id: { [comparator]: id } }
+        ? { _id: trusted({ [comparator]: id }) }
         : {
             $or: [
-              { [params.sortBy]: { [comparator]: fromCursorValue(cursor.v) } },
-              { [params.sortBy]: fromCursorValue(cursor.v), _id: { [comparator]: id } },
+              { [params.sortBy]: trusted({ [comparator]: fromCursorValue(cursor.v) }) },
+              { [params.sortBy]: fromCursorValue(cursor.v), _id: trusted({ [comparator]: id }) },
             ],
           };
     effectiveFilter = { $and: [filter, after] } as QueryFilter<TDoc>;

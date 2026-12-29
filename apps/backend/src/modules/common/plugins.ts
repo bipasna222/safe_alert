@@ -75,7 +75,9 @@ export function appendOnlyPlugin(schema: Schema, entity: string): void {
     throw new Error(`${entity} records are append-only and cannot be modified or deleted`);
   };
 
-  schema.pre(BLOCKED_QUERY_OPERATIONS as unknown as string[], { document: false, query: true }, refuse);
+  for (const operation of BLOCKED_QUERY_OPERATIONS) {
+    schema.pre(operation, { document: false, query: true }, refuse);
+  }
   schema.pre(['deleteOne', 'updateOne'], { document: true, query: false }, refuse);
   schema.pre('save', function () {
     if (!this.isNew) refuse();
