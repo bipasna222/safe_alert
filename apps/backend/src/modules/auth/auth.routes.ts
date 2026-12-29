@@ -3,7 +3,7 @@ import type { RouteLimiters } from '../../middleware/rateLimiter.js';
 import type { RouteSpec } from '../../openapi/registry.js';
 import { okBody } from '../../openapi/schemas.js';
 import type { AuthService } from './auth.service.js';
-import { createAuthController } from './auth.controller.js';
+import { createAuthController, type CookieSettings } from './auth.controller.js';
 import { authResultSchema, messageSchema } from './auth.dto.js';
 import {
   changePasswordBodySchema,
@@ -37,8 +37,8 @@ const exampleTokens = {
 };
 const messageExample = (message: string) => okBody({ message });
 
-export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpec[] {
-  const c = createAuthController(auth);
+export function authRoutes(auth: AuthService, limiters: RouteLimiters, cookies: CookieSettings): RouteSpec[] {
+  const c = createAuthController(auth, cookies);
 
   return [
     {

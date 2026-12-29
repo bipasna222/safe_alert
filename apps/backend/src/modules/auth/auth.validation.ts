@@ -36,11 +36,29 @@ export const loginBodySchema = z
   .strict();
 
 export const staffLoginBodySchema = z
-  .object({ email: emailSchema, password: z.string().min(1).max(128) })
+  .object({
+    email: emailSchema,
+    password: z.string().min(1).max(128),
+    refreshTransport: z
+      .enum(['body', 'cookie'])
+      .default('body')
+      .meta({
+        description:
+          '`cookie` (web dashboards): the refresh token is set as an HttpOnly, SameSite=Strict cookie scoped to /api/v1/auth and is NOT returned in the JSON, so page scripts can never read it. `body` (default, mobile): returned in the JSON.',
+      }),
+  })
   .strict();
 
 export const refreshBodySchema = z
-  .object({ refreshToken: z.string().trim().min(20).max(200) })
+  .object({
+    refreshToken: z
+      .string()
+      .trim()
+      .min(20)
+      .max(200)
+      .optional()
+      .meta({ description: 'Omit to use the HttpOnly cookie set at sign-in (then the `X-SafeAlert-Client: dashboard` header is required).' }),
+  })
   .strict();
 
 export const logoutBodySchema = z

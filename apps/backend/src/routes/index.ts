@@ -40,7 +40,12 @@ export function buildRegistry(ctx: AppContext, deps: HealthDependencies): RouteR
   const profile = createProfileService(ctx);
 
   registry.addAll(healthRoutes(deps));
-  registry.addAll(authRoutes(auth, limiters));
+  registry.addAll(
+    authRoutes(auth, limiters, {
+      secure: ctx.config.isProduction,
+      staffRefreshTtlSeconds: ctx.config.auth.refreshTtlStaffSeconds,
+    }),
+  );
   registry.addAll(profileRoutes(profile));
   registry.addAll(stationsRoutes());
   registry.addAll(staffRoutes(createStaffService(ctx)));

@@ -4,7 +4,7 @@ import { ownProfileSchema } from '../users/user.dto.js';
 export const tokenPairSchema = z
   .object({
     accessToken: z.string().meta({ description: 'JWT, 15 minutes' }),
-    refreshToken: z.string().meta({ description: 'Opaque, single-use; store the newest one' }),
+    refreshToken: z.string().optional().meta({ description: 'Opaque, single-use; store the newest one. Absent when the HttpOnly-cookie transport is used.' }),
     tokenType: z.literal('Bearer'),
     expiresIn: z
       .number()

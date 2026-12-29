@@ -75,6 +75,9 @@ export function createApplication(deps: AppDependencies): Application {
       // only get CORS headers for dashboard origins on the allow-list.
       origin: (origin, callback) =>
         callback(null, !origin || config.http.corsOrigins.includes(origin)),
+      // Credentials (the dashboard's HttpOnly refresh cookie) are only ever honoured for the
+      // allow-listed dashboard origins above — never for `*`.
+      credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
       maxAge: 600,
     }),
