@@ -17,6 +17,9 @@ html, body, #root { height: 100%; }
 body { @apply bg-slate-50 text-slate-900 antialiased; }
 :focus-visible { outline: 2px solid var(--color-navy-700); outline-offset: 2px; }
 .leaflet-container { font: inherit; }
+.sa-incident { width: 22px; height: 22px; border-radius: 9999px; background: var(--color-crimson-600); border: 3px solid #fff; box-shadow: 0 0 0 3px rgb(200 16 46 / 0.35), 0 1px 4px rgb(0 0 0 / 0.5); }
+.sa-officer { display: flex; align-items: center; justify-content: center; width: 34px; height: 22px; border-radius: 6px; background: var(--color-navy-800); color: #fff; font: 600 10px/1 ui-sans-serif, system-ui; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
+.sa-officer-stale { background: #94a3b8; }
 .sa-pin { width: 18px; height: 18px; border-radius: 9999px; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
 .sa-vertex { width: 14px; height: 14px; border-radius: 9999px; background: #fff; border: 3px solid var(--color-crimson-600); box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); cursor: grab; }
 .sa-vertex-first { background: var(--color-crimson-600); }

@@ -31,9 +31,11 @@ export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof TONE
 }
 
 export const statusTone = (status: string): keyof typeof TONES =>
-  ({ submitted: 'info', under_review: 'warning', needs_info: 'warning', verified: 'success', resolved: 'success', rejected: 'danger', duplicate: 'neutral', cancelled: 'neutral',
-     draft: 'neutral', pending_approval: 'warning', approved: 'success', lifted: 'neutral', expired: 'neutral', superseded: 'neutral', active: 'danger',
-     critical: 'danger', advisory: 'warning', info: 'info', low: 'neutral', moderate: 'info', high: 'warning', severe: 'danger' })[status] ?? 'neutral';
+  ({ new: 'info', reopened: 'info', under_verification: 'warning', triaged: 'success', assigned: 'info', acknowledged: 'info', en_route: 'warning', on_scene: 'warning',
+     resolved: 'success', closed: 'neutral', rejected: 'danger', escalated: 'danger',
+     critical: 'danger', high: 'warning', medium: 'info', low: 'neutral',
+     on_duty: 'success', off_duty: 'neutral', on_leave: 'neutral', active: 'success', disabled: 'danger', suspended: 'danger',
+     declined: 'danger', reassigned: 'neutral', cancelled: 'neutral', completed: 'success' })[status] ?? 'neutral';
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
