@@ -10,7 +10,7 @@ Emergency reporting and response platform for Nepal. Citizens report incidents a
 | -------------------- | ---------------------------------------- | ------------------------------------------------------- | --------------------------- |
 | Backend API          | all                                      | Node.js, Express 5, TypeScript, MongoDB + Mongoose, Zod | **Chunks 1–2 done**         |
 | Citizen mobile app   | Citizens                                 | React Native (TypeScript), React Navigation             | in progress (`apps/mobile`) |
-| Government dashboard | Government Admin, Government Verifier    | React + TypeScript, Tailwind CSS                        | not started                 |
+| Government dashboard | Government Admin, Government Verifier    | React + TypeScript, Tailwind CSS                        | built (`apps/gov-dashboard`) |
 | Police dashboard     | Police Admin, Dispatcher, Police Officer | React + TypeScript, Tailwind CSS                        | not started                 |
 
 Planned integrations: Firebase Cloud Messaging (push), Cloudinary (media), Socket.IO (real-time).

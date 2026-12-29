@@ -96,6 +96,8 @@ interface Envelope {
 export class ApiClient {
   private session: StoredSession | null | undefined;
   private refreshing: Promise<StoredSession | null> | null = null;
+  /** Bumped on every sign-in and sign-out, so a refresh answer from before it is discarded. */
+  private generation = 0;
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -116,12 +118,15 @@ export class ApiClient {
   }
 
   async setTokens(tokens: TokenPair): Promise<void> {
+    this.generation += 1;
+    this.refreshing = null;
     const session = sessionFromTokens(tokens, this.now());
     this.session = session;
     await this.options.store.save(session);
   }
 
   async clearSession(): Promise<void> {
+    this.generation += 1;
     this.session = null;
     this.refreshing = null;
     await this.options.store.clear();
@@ -207,20 +212,25 @@ export class ApiClient {
     if (this.session === null) return Promise.resolve(null);
     if (this.session && this.session.accessToken !== stale.accessToken) return Promise.resolve(this.session);
     if (!this.refreshing) {
-      this.refreshing = this.doRefresh(stale.refreshToken).finally(() => {
-        this.refreshing = null;
+      const inFlight: Promise<StoredSession | null> = this.doRefresh(stale.refreshToken).finally(() => {
+        if (this.refreshing === inFlight) this.refreshing = null;
       });
+      this.refreshing = inFlight;
     }
     return this.refreshing;
   }
 
   private async doRefresh(refreshToken: string): Promise<StoredSession | null> {
+    const generation = this.generation;
     const response = await this.fetchWithTimeout(`${this.options.baseUrl}/auth/refresh`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
     }, this.options.defaultTimeoutMs ?? 20_000);
     const envelope = await readEnvelope(response);
+    // Signed out (or in as someone else) while this was in flight: the answer is stale.
+    // Saving it would undo the sign-out; expiring would end the new session.
+    if (generation !== this.generation) return null;
     if (response.ok && envelope?.success === true) {
       const data = envelope.data as Partial<TokenPair> | undefined;
       if (data && typeof data.accessToken === 'string' && typeof data.refreshToken === 'string' && typeof data.expiresIn === 'number') {

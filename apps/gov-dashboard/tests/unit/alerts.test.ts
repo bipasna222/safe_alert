@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Alert, AlertRecord } from '../../src/api/types';
-import { contentProblems, currentContent, updateBody, type Content } from '../../src/pages/AlertsPage';
+import { contentProblems, currentContent, updateBody, type Content } from '../../src/lib/alertContent';
 
 const base: Content = { level: 'advisory', titleEn: 'Flood warning', titleNe: '', bodyEn: 'Move to higher ground.', bodyNe: '', instrEn: '', instrNe: '' };
 const record = (over: Partial<AlertRecord>): AlertRecord => ({
