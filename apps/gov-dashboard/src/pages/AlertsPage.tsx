@@ -80,7 +80,8 @@ function AlertComposer({ initialZone, onDone }: { initialZone: string; onDone: (
     onSuccess: (alert) => {
       void client.invalidateQueries({ queryKey: ['alerts'] });
       void client.invalidateQueries({ queryKey: ['stats'] });
-      toast.success(`Alert issued to ${alert.audience.inside + alert.audience.outside} people.`);
+      const reached = alert.audience.inside + alert.audience.outside;
+      toast.success(`Alert issued to ${reached} ${reached === 1 ? 'person' : 'people'}.`);
       onDone(alert);
     },
   });

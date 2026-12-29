@@ -319,7 +319,7 @@ function ZoneDetail({ zone }: { zone: Zone }) {
         onConfirm={async (comment) => { refresh(await zonesApi.returnToDraft(zone.id, comment)); toast.success('Returned to the drafter.'); }} onClose={close} />
       <ConfirmDialog open={dialog === 'amend'} title="Start a new version?" description="A new draft copy is created for you to edit. The current approved zone stays live until the new version is approved, so there is never a gap." confirmLabel="Create new version"
         onConfirm={async () => { const draft = await zonesApi.amend(zone.id); refresh(); toast.success('New draft version created.'); navigate(`/zones/${draft.id}`); }} onClose={close} />
-      <ConfirmDialog open={dialog === 'lift'} tone="danger" title="Lift this danger zone?" confirmLabel="Lift zone"
+      <ConfirmDialog open={dialog === 'lift'} tone="danger" title="Lift this danger zone?" confirmLabel="Lift zone" canConfirm={activeAlerts.length === 0}
         description={activeAlerts.length > 0 ? <p className="font-medium text-crimson-700">This zone has {activeAlerts.length} active alert{activeAlerts.length > 1 ? 's' : ''}. Send an all-clear for {activeAlerts.length > 1 ? 'them' : 'it'} before lifting.</p> : 'The zone is removed from the public map and can no longer be targeted by alerts.'}
         reason={{ label: 'Reason (recorded in the audit log)', minLength: 5, placeholder: 'e.g. Water levels have receded.' }}
         onConfirm={async (reason) => { refresh(await zonesApi.lift(zone.id, reason)); toast.success('Zone lifted.'); }} onClose={close} />

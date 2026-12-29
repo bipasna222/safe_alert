@@ -141,7 +141,7 @@ describe('danger zones', () => {
     expect(screen.queryByRole('button', { name: /Approve/ })).not.toBeInTheDocument();
   });
 
-  it('warns that active alerts must be cancelled before lifting', async () => {
+  it('blocks lifting while the zone has active alerts', async () => {
     const z = zone({ status: 'approved', effectiveStatus: 'approved' });
     mockApi(me(), { [`GET /gov/zones/${z.id}`]: { data: z }, 'GET /gov/alerts': page([{ id: 'a1', kind: 'alert', level: 'critical', status: 'active', zone: { id: z.id, title: z.title, hazardType: 'flood', severity: 'high' }, title: { en: 'Flood' }, body: { en: 'Move' }, informDistrictCodes: [], issuedBy: { id: 'u', name: 'A' }, issuedAt: '2026-12-29T06:00:00Z', expiresAt: '2099-01-01T00:00:00Z', audience: { inside: 3, outside: 0 } }]) });
     renderApp(`/zones/${z.id}`);
@@ -149,6 +149,9 @@ describe('danger zones', () => {
     await screen.findByText('Flood');
     await user.click(screen.getByRole('button', { name: 'Lift zone' }));
     expect(await screen.findByText(/has 1 active alert/)).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Reason/), 'Water levels have receded.');
+    expect(within(dialog).getByRole('button', { name: 'Lift zone' })).toBeDisabled();
   });
 
   it('a new zone cannot be saved until an area is drawn', async () => {

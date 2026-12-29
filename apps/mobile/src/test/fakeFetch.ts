@@ -27,9 +27,14 @@ export function createFakeFetch(baseUrl: string) {
   const routes = new Map<string, Handler[]>();
   const calls: RecordedCall[] = [];
 
+  /** Queue more answers for a route (used in order; the last one repeats). */
   const on = (method: string, path: string, ...handlers: Handler[]) => {
     const key = `${method} ${path}`;
     routes.set(key, [...(routes.get(key) ?? []), ...handlers]);
+  };
+  /** Replace a route's answers. */
+  const set = (method: string, path: string, ...handlers: Handler[]) => {
+    routes.set(`${method} ${path}`, handlers);
   };
 
   const fetchImpl = jest.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -52,7 +57,7 @@ export function createFakeFetch(baseUrl: string) {
     return new Response(text, { status: reply.status ?? 200, headers: reply.headers });
   });
 
-  return { fetch: fetchImpl as unknown as typeof fetch, on, calls, callsTo: (method: string, path: string) => calls.filter((c) => c.method === method && c.path.split('?')[0] === path) };
+  return { fetch: fetchImpl as unknown as typeof fetch, on, set, calls, callsTo: (method: string, path: string) => calls.filter((c) => c.method === method && c.path.split('?')[0] === path) };
 }
 
 export function memoryStore<T>(initial: T | null = null) {

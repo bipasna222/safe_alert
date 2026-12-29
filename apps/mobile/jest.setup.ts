@@ -127,3 +127,5 @@ jest.mock('@expo/vector-icons/Ionicons', () => {
   Icon.glyphMap = new Proxy({}, { get: () => 0, has: () => true });
   return { __esModule: true, default: Icon };
 });
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
