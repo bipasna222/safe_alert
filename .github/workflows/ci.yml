@@ -23,8 +23,8 @@ jobs:
       matrix:
         app: [backend, gov-dashboard, police-dashboard]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -37,6 +37,7 @@ jobs:
       - name: Typecheck
         run: npm run typecheck --workspace apps/${{ matrix.app }}
       - name: Test
-        run: npm test --workspace apps/${{ matrix.app }}
+        # The github-actions reporter turns each failure into an annotation readable on the run page.
+        run: npm test --workspace apps/${{ matrix.app }} -- --reporter=default --reporter=github-actions
       - name: Build
         run: npm run build --workspace apps/${{ matrix.app }}
