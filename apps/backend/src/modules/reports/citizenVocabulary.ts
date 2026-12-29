@@ -16,6 +16,7 @@ export const CITIZEN_DISASTER_STATUS = {
   duplicate: 'merged_with_existing_report',
   forwarded: 'forwarded',
   cancelled: 'cancelled',
+  resolved: 'resolved',
 } as const satisfies Record<DisasterReportStatus, string>;
 
 export const CITIZEN_CASE_STATUS = {
@@ -57,6 +58,7 @@ export const TIMELINE_TEXT = {
   disasterReceived: 'Your report was received.',
   underReview: 'An official has started reviewing your report.',
   verified: 'Your report was verified by an official.',
+  disasterResolved: 'The incident you reported has been marked as resolved. Thank you.',
   merged: 'Your report was merged with an existing report of the same incident.',
   cancelled: 'You cancelled this report.',
   caseReceived: 'Your report was received and is waiting for a dispatcher.',

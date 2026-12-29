@@ -24,6 +24,7 @@ import type {
   rejectBodySchema,
   requestInfoBodySchema,
   revealBodySchema,
+  resolveReportBodySchema,
   verifyBodySchema,
 } from './govReports.validation.js';
 
@@ -149,6 +150,20 @@ export function createGovReportsService(ctx: AppContext) {
       transition(auth, id, meta, () => ({
         to: 'under_review',
         citizenMessage: TIMELINE_TEXT.underReview,
+      })),
+
+    /** `verified` → `resolved`: the incident is over / handled. Tells the reporter. */
+    resolve: (auth: AuthContext, id: string, input: z.output<typeof resolveReportBodySchema>, meta: Meta) =>
+      transition(auth, id, meta, () => ({
+        to: 'resolved',
+        apply: (d) => {
+          if (input.note) d.reviewNote = input.note;
+        },
+        citizenMessage: TIMELINE_TEXT.disasterResolved,
+        internalNote: input.note,
+        notification: { title: 'Report update', body: TIMELINE_TEXT.disasterResolved },
+        auditAction: 'report.resolve',
+        auditSummary: 'Marked incident as resolved',
       })),
 
     verify: (auth: AuthContext, id: string, input: z.output<typeof verifyBodySchema>, meta: Meta) =>

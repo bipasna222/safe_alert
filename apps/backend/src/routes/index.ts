@@ -14,6 +14,8 @@ import { stationsRoutes } from '../modules/police/stations.routes.js';
 import { createStaffService } from '../modules/staff/staff.service.js';
 import { staffRoutes } from '../modules/staff/staff.routes.js';
 import { notificationsRoutes } from '../modules/notifications/notifications.routes.js';
+import { createLocationService } from '../modules/users/location.service.js';
+import { locationRoutes } from '../modules/users/location.routes.js';
 import { createProfileService } from '../modules/users/profile.service.js';
 import { profileRoutes } from '../modules/users/profile.routes.js';
 import { zonesRoutes } from '../modules/zones/zones.routes.js';
@@ -40,6 +42,7 @@ export function buildRegistry(ctx: AppContext, deps: HealthDependencies): RouteR
   registry.addAll(reportsRoutes(createReportsService(ctx), limiters));
   registry.addAll(govReportsRoutes(createGovReportsService(ctx)));
   registry.addAll(casesRoutes(createCasesService(ctx)));
+  registry.addAll(locationRoutes(createLocationService(ctx)));
   registry.addAll(notificationsRoutes());
   registry.addAll(zonesRoutes());
 

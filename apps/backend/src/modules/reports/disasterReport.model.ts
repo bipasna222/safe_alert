@@ -35,6 +35,7 @@ export const DISASTER_REPORT_STATUSES = [
   'duplicate',
   'forwarded',
   'cancelled',
+  'resolved',
 ] as const;
 export type DisasterReportStatus = (typeof DISASTER_REPORT_STATUSES)[number];
 
@@ -43,7 +44,9 @@ export const DISASTER_REPORT_TRANSITIONS: TransitionMap<DisasterReportStatus> = 
   submitted: ['under_review', 'cancelled'],
   under_review: ['needs_info', 'verified', 'rejected', 'duplicate', 'forwarded'],
   needs_info: ['under_review', 'cancelled'],
-  verified: [],
+  // `resolved`: an official marks the incident as over / handled (after verification).
+  verified: ['resolved'],
+  resolved: [],
   rejected: [],
   duplicate: [],
   forwarded: [],

@@ -1,4 +1,4 @@
-# SafeAlert — Database design (as implemented in Chunk 1)
+# SafeAlert — Database design (as implemented in Chunks 1–2)
 
 Source of truth is the code in `apps/backend/src/modules/*/**.model.ts`. This document explains the relationships and *why* the schemas look the way they do. It refines the data model sketched in [ARCHITECTURE.md §3](./ARCHITECTURE.md); deviations are listed in §4.
 
@@ -45,6 +45,8 @@ Reference direction rule: the *dependent* document holds the reference (`PoliceC
 | `notifications` | Inbox + delivery records | `dedupeKey` unique; critical priority only for `inside_zone`; optional TTL |
 | `auditlogs` | Who did what | append-only; `domain.verb` action format |
 | `counters` | Atomic sequences (case numbers) | `_id` is the counter name |
+| `sessions` | One per login: refresh-token family (Chunk 2) | refresh token stored only as SHA-256 hash; `previousTokenHash` enables reuse detection; TTL on `expiresAt`; `revokedAt` makes logout/disable immediate |
+| `passwordresets` | One-time password-reset codes (Chunk 2) | only an HMAC of the code is stored (`select:false`); `attempts` capped; TTL on `expiresAt` |
 
 ## 3. Important schema decisions
 
@@ -95,3 +97,31 @@ Reference direction rule: the *dependent* document holds the reference (`PoliceC
 | `Category` config | Fixed enums in code | Simpler for now; moves to config collection if admins need to edit categories. |
 | Hash-chained audit log | Plain append-only | Chaining needs a serialisation strategy; listed as unfinished. |
 | Police Admin creating Police Admins | Government Admin (or CLI) creates Police Admins (decision D6) | Follows the recommended D6; SRS matrix text said Police Admin — please confirm. |
+
+## 5. Changes made in Chunk 2
+
+| Change | Why |
+|---|---|
+| New `Session` collection | Stateless JWTs alone cannot be revoked. A session row per login lets logout, logout-all, password change, account disable and stolen-refresh-token detection take effect immediately: every authenticated request re-checks the session and the user (role and status come from the database, never from the token). |
+| New `PasswordReset` collection | Reset codes are short-lived, single-use, attempt-capped and stored as an HMAC bound to the user, so a database leak does not yield usable codes. |
+| `PoliceCase.priorityRank` (0 = critical … 3 = low) with indexes `(station, status, priorityRank, createdAt)` and `(station, priorityRank, _id)` | Sorting by the `priority` string orders `critical, high, low, medium` alphabetically; the dispatch queue needs urgency order. The rank is derived from `priority` on every save. |
+| Case state machine: `acknowledged`, `en_route`, `on_scene` may return to `assigned` | A dispatcher must be able to reassign a case whose officer cannot continue; the new officer must acknowledge afresh. |
+| `PoliceOfficer.staffRole` (copy of the user's police role, set by the model) | Lets "officers at station X" be queried and paginated without a join. |
+| Police case timeline entry types: initial "received" entries use `system`, not `status_change` | `status_change` requires `fromStatus` and `toStatus`; a new report has no previous status. (Found by a test: the entry was being silently dropped.) |
+
+### Access rules that live in the data layer's neighbours
+
+- **Officer access to a case** = holding an assignment in status `assigned`, `acknowledged` or `completed`. Declining, being reassigned away, or a cancelled assignment ends access (reads, notes and reveal-reporter all return 404).
+- **Status-changing actions must change the status.** Assigning a document the value it already has is a silent no-op in Mongoose, so each action first asserts `ALREADY_IN_STATE` (409). Without it a repeated action overwrote who did it, wrote a second audit entry and notified the citizen twice.
+- **Staff payloads never contain the citizen's user id.** List/detail queries project `reporter` and `idempotencyKey` out; staff see `reporterPseudonym`. Timeline entries by a citizen show only `{ role: "citizen" }`, never an id.
+
+### Deviations from the SRS / architecture introduced in Chunk 2 (please confirm)
+
+| Item | Implemented | Reason |
+|---|---|---|
+| Who may create Police Admins | Government Admin (decision D6), not Police Admin | Follows the recommended D6; the SRS matrix text said Police Admin. |
+| `station:manage` | Government Admin **and** Police Admin may create stations | Otherwise the root admin cannot seed the first stations the first police admin must belong to. Police Admins may update only their own stations. |
+| Refresh token transport | JSON body for every client | Dashboards do not exist yet; cookie + CSRF (D8) will be decided with them. |
+| Request-body strictness | Unknown fields are `400`, not silently stripped | Makes privilege-injection attempts loud and testable. |
+| Phone verification at registration, MFA for staff | Not implemented | Need an SMS provider (D2) and a TOTP chunk; listed as unfinished. |
+| Forwarding a report to police | Not implemented | The `forwarded` status exists but needs a defined hand-over (which station, which source type). |

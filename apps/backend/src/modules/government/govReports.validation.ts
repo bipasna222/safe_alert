@@ -60,3 +60,7 @@ export const revealBodySchema = z
   })
   .strict();
 export const startReviewBodySchema = z.object({}).strict();
+
+export const resolveReportBodySchema = z
+  .object({ note: z.string().trim().min(2).max(1000).optional().meta({ description: 'Internal note, never shown to the reporter' }) })
+  .strict();

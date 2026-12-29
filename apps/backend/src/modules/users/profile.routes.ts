@@ -22,6 +22,7 @@ const exampleProfile = {
   language: 'ne',
   homeArea: { districtCode: 'KTM' },
   mustChangePassword: false,
+  permissions: ['report:create', 'report:read_own', 'report:cancel_own', 'location:update_own', 'notification:read_own', 'device:register'],
   createdAt: '2026-12-29T10:15:00.000Z',
 };
 const exampleDevice = {

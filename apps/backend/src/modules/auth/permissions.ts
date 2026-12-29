@@ -35,8 +35,17 @@ export const PERMISSIONS = [
   'station:read',
   'station:manage',
   'staff:manage',
+  // Hazard zones, alerts and the government dashboard
+  'dashboard:read',
+  'zone:read',
+  'zone:draft',
+  'zone:approve',
+  'alert:read',
+  'alert:issue',
   // Oversight
   'audit:read',
+  // Citizens' own location (alert targeting, consent-based)
+  'location:update_own',
   // Everyone signed in
   'notification:read_own',
   'device:register',
@@ -46,7 +55,13 @@ export type Permission = (typeof PERMISSIONS)[number];
 const EVERY_SIGNED_IN_USER: readonly Permission[] = ['notification:read_own', 'device:register'];
 
 export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>> = {
-  citizen: ['report:create', 'report:read_own', 'report:cancel_own', ...EVERY_SIGNED_IN_USER],
+  citizen: [
+    'report:create',
+    'report:read_own',
+    'report:cancel_own',
+    'location:update_own',
+    ...EVERY_SIGNED_IN_USER,
+  ],
 
   government_admin: [
     'disaster_report:review',
@@ -55,6 +70,12 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'station:read',
     'station:manage', // deviation from SRS §3.3: needed so the root admin can seed stations
     'staff:manage',
+    'dashboard:read',
+    'zone:read',
+    'zone:draft',
+    'zone:approve', // four-eyes: never on one's own draft (enforced in the service and model)
+    'alert:read',
+    'alert:issue',
     'audit:read',
     ...EVERY_SIGNED_IN_USER,
   ],
@@ -62,6 +83,10 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
   government_verifier: [
     'disaster_report:review',
     'disaster_report:verify',
+    'dashboard:read',
+    'zone:read',
+    'zone:draft',
+    'alert:read',
     ...EVERY_SIGNED_IN_USER,
   ],
 

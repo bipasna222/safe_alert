@@ -16,6 +16,8 @@ export { AffectedAreaModel } from '../modules/zones/affectedArea.model.js';
 export { DeviceTokenModel } from '../modules/notifications/deviceToken.model.js';
 export { NotificationModel } from '../modules/notifications/notification.model.js';
 export { AuditLogModel } from '../modules/audit/auditLog.model.js';
+export { UserLocationModel } from '../modules/users/userLocation.model.js';
+export { AlertModel } from '../modules/alerts/alert.model.js';
 export { SessionModel } from '../modules/auth/session.model.js';
 export { PasswordResetModel } from '../modules/auth/passwordReset.model.js';
 export { Counter } from '../modules/common/counter.model.js';

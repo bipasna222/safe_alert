@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isoDate, objectId } from '../../openapi/schemas.js';
+import { PERMISSIONS, ROLE_PERMISSIONS } from '../auth/permissions.js';
 import { LANGUAGES, USER_ROLES } from './user.constants.js';
 import type { IUser } from './user.model.js';
 import type { Types } from 'mongoose';
@@ -22,6 +23,9 @@ export const ownProfileSchema = z
       .object({ districtCode: z.string().optional(), municipalityCode: z.string().optional() })
       .optional(),
     mustChangePassword: z.boolean(),
+    permissions: z
+      .array(z.enum(PERMISSIONS))
+      .meta({ description: 'What this role may do; use it to show or hide UI. The server enforces it regardless.' }),
     createdAt: isoDate,
   })
   .meta({ id: 'OwnProfile' });
@@ -61,6 +65,7 @@ export function toOwnProfile(user: ProfileSource): z.output<typeof ownProfileSch
         }
       : {}),
     mustChangePassword: user.mustChangePassword,
+    permissions: [...ROLE_PERMISSIONS[user.role]],
     createdAt: user.createdAt.toISOString(),
   };
 }

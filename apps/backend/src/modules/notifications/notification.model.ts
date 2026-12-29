@@ -41,6 +41,7 @@ export const RELATED_MODELS = [
   'PoliceCase',
   'AffectedArea',
   'Assignment',
+  'Alert',
 ] as const;
 
 export interface INotification {
@@ -133,7 +134,7 @@ notificationSchema.pre('validate', function () {
     );
   }
   if (isAlert && !this.related)
-    this.invalidate('related', 'alert notifications must reference their affected area');
+    this.invalidate('related', 'alert notifications must reference their alert');
 });
 
 jsonTransformPlugin(notificationSchema);
