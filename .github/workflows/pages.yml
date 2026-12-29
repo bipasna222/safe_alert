@@ -1,0 +1,66 @@
+name: Deploy dashboards to GitHub Pages
+
+# Publishes the government and police dashboards as static sites:
+#   https://<owner>.github.io/<repo>/gov/   and   https://<owner>.github.io/<repo>/police/
+# GitHub Pages hosts static files only: the dashboards need the SafeAlert API running on a public
+# server. Set its URL (ending in /api/v1) as the repository variable SAFEALERT_API_URL, and list
+# https://<owner>.github.io in the backend's CORS_ORIGINS.
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/gov-dashboard/**', 'apps/police-dashboard/**', '.github/pages/**', '.github/workflows/pages.yml', 'package-lock.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build both dashboards
+        env:
+          REPO: ${{ github.event.repository.name }}
+          VITE_API_URL: ${{ vars.SAFEALERT_API_URL }}
+          VITE_API_NOT_CONFIGURED: ${{ vars.SAFEALERT_API_URL == '' && 'true' || 'false' }}
+          VITE_MAP_TILE_URL: ${{ vars.SAFEALERT_MAP_TILE_URL }}
+          VITE_ROUTING_URL: ${{ vars.SAFEALERT_ROUTING_URL }}
+        run: |
+          set -euo pipefail
+          rm -rf _site && mkdir -p _site
+          for app in gov police; do
+            BASE_PATH="/$REPO/$app/" npm run build --workspace "apps/$app-dashboard"
+            cp -r "apps/$app-dashboard/dist" "_site/$app"
+            # Single-page app: serve the app for any deep link (e.g. /police/cases/123).
+            cp "_site/$app/index.html" "_site/$app/404.html"
+          done
+          cp .github/pages/index.html _site/index.html
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

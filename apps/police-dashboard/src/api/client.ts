@@ -11,7 +11,7 @@
  *    treats a replayed refresh token as theft and ends the session.
  */
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api/v1';
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) || '/api/v1';
 
 export class ApiError extends Error {
   constructor(

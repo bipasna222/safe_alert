@@ -200,6 +200,20 @@ Tests start a temporary MongoDB through `mongodb-memory-server`, using a `mongod
 
 Beyond the automated tests, the compiled server was run against a real `mongod` and driven over HTTP through the whole chain (root-admin CLI → police admin → dispatcher and officer → citizen SOS taken to closed → disaster verification → token theft detection → Swagger UI): 43 checks, all passing.
 
+## Continuous integration and GitHub Pages
+
+- **CI** (`.github/workflows/ci.yml`) typechecks, tests and builds the backend and both dashboards on every push to `main` and every pull request. The tests start a throw-away MongoDB (downloaded by `mongodb-memory-server`, cached between runs).
+- **Pages** (`.github/workflows/pages.yml`) publishes both dashboards on pushes to `main` that touch them: `https://<owner>.github.io/<repo>/gov/` and `/police/`, with a landing page at the root.
+
+One-time setup:
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+2. GitHub Pages serves static files only, so the backend must run on a public server. Then set:
+   - the repository variable **`SAFEALERT_API_URL`** (Settings → Secrets and variables → Actions → Variables), for example `https://api.example.np/api/v1`. Until it is set, the dashboards show a notice that sign-in will not work;
+   - `https://<owner>.github.io` in the backend's `CORS_ORIGINS`.
+   - Optional variables: `SAFEALERT_MAP_TILE_URL` and `SAFEALERT_ROUTING_URL` (see each dashboard's `.env.example`).
+3. **Session limitation on `github.io`.** The refresh cookie is `SameSite=Strict`, a deliberate CSRF defence. When the dashboards on `github.io` and the API live on different sites, browsers do not send that cookie, so staff must sign in again after a page reload or when the 15-minute access token expires. To fix this, give Pages a custom domain on the same site as the API (for example `police.safealert.example.np` with `api.safealert.example.np`). Do not relax the cookie.
+
 ## What is not built yet
 
 Honest list of gaps (roadmap in [docs/ROADMAP_AND_RISKS.md](docs/ROADMAP_AND_RISKS.md)):

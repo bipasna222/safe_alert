@@ -8,6 +8,8 @@ import { defineConfig } from 'vite';
  * and no CORS is involved. In production serve the built files and the API behind one domain.
  */
 export default defineConfig({
+  // Sub-path when hosted under one (GitHub Pages: /<repo>/<app>/); '/' otherwise.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,

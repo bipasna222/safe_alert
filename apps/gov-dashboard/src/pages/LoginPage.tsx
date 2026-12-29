@@ -37,6 +37,9 @@ export function LoginPage() {
           <h1 className="text-xl font-semibold text-navy-900">SafeAlert Administration</h1>
           <p className="mt-1 text-sm text-slate-600">Authorised government staff only. Activity is logged.</p>
         </div>
+        {import.meta.env.VITE_API_NOT_CONFIGURED === 'true' && (
+          <p role="note" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">This preview is not connected to a SafeAlert server yet, so signing in will not work.</p>
+        )}
         {(notice || error) && <p role="alert" className="rounded-md bg-crimson-50 p-3 text-sm text-crimson-700">{error ?? notice}</p>}
         <Field label="Official e-mail" htmlFor="email"><Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password" htmlFor="password"><Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
