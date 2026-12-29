@@ -80,7 +80,17 @@ describe('User model', () => {
     await createCitizen();
     // Simulates a raw `{ "phone": { "$ne": null } }` JSON body reaching a query by mistake.
     const injected = JSON.parse('{"phone":{"$ne":null}}') as Record<string, unknown>;
-    expect(await UserModel.findOne(injected)).toBeNull();
+    const outcome = await UserModel.findOne(injected).then(
+      (found) => ({ found }),
+      (error: unknown) => ({ error }),
+    );
+    // The operator is neutralised: it must never match the existing user, and the failure
+    // must surface through the central handler as a 400, not a 500.
+    expect(outcome).not.toHaveProperty('found');
+    expect(normalizeError((outcome as { error: unknown }).error)).toMatchObject({
+      status: 400,
+      code: 'INVALID_PARAMETER',
+    });
   });
 
   it('rejects a pseudonym or createdBy on the wrong account type', async () => {

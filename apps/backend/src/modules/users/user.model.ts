@@ -57,7 +57,9 @@ const userSchema = new Schema<IUser>(
     phone: {
       type: String,
       trim: true,
-      set: (value: string) => normalizePhone(value),
+      // Setters also run while Mongoose casts query filters, so the value may be any type
+      // (e.g. an injected object). Normalise strings only; Mongoose then rejects the rest.
+      set: (value: unknown) => (typeof value === 'string' ? normalizePhone(value) : value),
       match: [
         E164_PATTERN,
         'phone must be a valid international number (E.164), e.g. +9779841234567',
