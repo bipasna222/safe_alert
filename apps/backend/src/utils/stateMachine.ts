@@ -29,3 +29,17 @@ export function assertTransition<S extends string>(
     );
   }
 }
+
+/**
+ * Actions that change a status must actually change it. Assigning the value a document
+ * already has is a silent no-op in Mongoose (no state-machine check runs), so without this
+ * guard a repeated or racing action would succeed a second time: overwrite who did it,
+ * write a second audit entry and notify the citizen again.
+ */
+export function assertStatusChanges<S extends string>(current: S, target: S, entity: string): void {
+  if (current === target) {
+    throw new ConflictError(`${entity} is already ${target}`, 'ALREADY_IN_STATE', {
+      status: current,
+    });
+  }
+}

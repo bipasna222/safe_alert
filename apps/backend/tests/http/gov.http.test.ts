@@ -238,6 +238,28 @@ describe('verification actions', () => {
     expect((await DisasterReportModel.findById(id))?.status).toBe('under_review');
   });
 
+  it('refuses to repeat an action: no overwritten reviewer, duplicate audit entry or second notification', async () => {
+    const citizen = await h.signUp('citizen');
+    const first = await h.signUp('government_verifier');
+    const second = await h.signUp('government_verifier');
+    const id = await submit(citizen);
+
+    expect((await h.as(first).post(`/gov/reports/${id}/start-review`)).status).toBe(200);
+    const again = await h.as(second).post(`/gov/reports/${id}/start-review`);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('ALREADY_IN_STATE');
+    expect(String((await DisasterReportModel.findById(id))?.reviewedBy)).toBe(first.id); // the first reviewer keeps it
+
+    await h.as(first).post(`/gov/reports/${id}/verify`);
+    expect((await h.as(second).post(`/gov/reports/${id}/verify`)).body.error.code).toBe(
+      'ALREADY_IN_STATE',
+    );
+    expect(await AuditLogModel.countDocuments({ action: 'report.verify' })).toBe(1);
+    expect(
+      await NotificationModel.countDocuments({ user: citizen._id, type: 'report_status' }),
+    ).toBe(1);
+  });
+
   it('keeps the citizen out of every government action', async () => {
     const citizen = await h.signUp('citizen');
     const id = await submit(citizen);

@@ -4,6 +4,7 @@ import type { AppContext } from '../../context.js';
 import type { AuthContext } from '../../middleware/authenticate.js';
 import { NotFoundError, ValidationError } from '../../errors/AppError.js';
 import { paginate } from '../../utils/pagination.js';
+import { assertStatusChanges } from '../../utils/stateMachine.js';
 import { auditRequest, recordAudit } from '../audit/audit.service.js';
 import { createTimeline } from '../common/timeline.service.js';
 import { notifyUser } from '../notifications/notifications.service.js';
@@ -64,6 +65,7 @@ export function createGovReportsService(ctx: AppContext) {
     const doc = await load(id);
     const from = doc.status;
     const step = await build(doc);
+    assertStatusChanges(from, step.to, 'The report');
 
     doc.status = step.to;
     step.apply?.(doc);

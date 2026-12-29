@@ -9,6 +9,7 @@ import {
   ValidationError,
 } from '../../errors/AppError.js';
 import { paginate } from '../../utils/pagination.js';
+import { assertStatusChanges } from '../../utils/stateMachine.js';
 import { auditRequest, recordAudit } from '../audit/audit.service.js';
 import { createTimeline } from '../common/timeline.service.js';
 import { notifyUser } from '../notifications/notifications.service.js';
@@ -457,6 +458,7 @@ export function createCasesService(ctx: AppContext) {
     ) {
       const doc = await loadCase(auth, id);
       const from = doc.status;
+      assertStatusChanges(from, 'rejected', 'The case');
       doc.status = 'rejected';
       doc.dispatcher = auth.userId;
       await doc.save();
@@ -574,6 +576,7 @@ export function createCasesService(ctx: AppContext) {
       if (assignment.status !== 'acknowledged')
         throw new ConflictError('Acknowledge the assignment first', 'ACKNOWLEDGE_FIRST');
       const from = doc.status;
+      assertStatusChanges(from, input.status, 'The case');
       doc.status = input.status;
       await doc.save();
       const message =
@@ -617,6 +620,7 @@ export function createCasesService(ctx: AppContext) {
       if (assignment.role !== 'primary')
         throw new ForbiddenError('Only the primary officer resolves the case', 'NOT_PRIMARY');
       const from = doc.status;
+      assertStatusChanges(from, 'resolved', 'The case');
       doc.status = 'resolved';
       doc.outcomeCode = input.outcomeCode;
       doc.resolvedAt = ctx.now();
@@ -662,6 +666,7 @@ export function createCasesService(ctx: AppContext) {
     ) {
       const doc = await loadCase(auth, id);
       const from = doc.status;
+      assertStatusChanges(from, 'closed', 'The case');
       doc.status = 'closed';
       doc.closedBy = auth.userId;
       doc.closedAt = ctx.now();

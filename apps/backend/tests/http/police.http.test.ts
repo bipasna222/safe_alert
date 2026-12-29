@@ -386,6 +386,55 @@ describe('field workflow, seen from both sides', () => {
     expect(await AuditLogModel.countDocuments({ action: 'case.close' })).toBe(1);
   });
 
+  it('refuses to repeat close, reject or progress updates (no second audit entry or notification)', async () => {
+    const w = await world();
+    const id = await assigned(w);
+    await h.as(w.officer1).post(`/police/cases/${id}/acknowledge`);
+    await h.as(w.officer1).post(`/police/cases/${id}/status`, { status: 'en_route' });
+    const repeat = await h
+      .as(w.officer1)
+      .post(`/police/cases/${id}/status`, { status: 'en_route' });
+    expect(repeat.status).toBe(409);
+    expect(repeat.body.error.code).toBe('ALREADY_IN_STATE');
+    await h.as(w.officer1).post(`/police/cases/${id}/status`, { status: 'on_scene' });
+    await h
+      .as(w.officer1)
+      .post(`/police/cases/${id}/resolve`, { outcomeCode: 'resolved_on_scene' });
+    expect(
+      (
+        await h
+          .as(w.officer1)
+          .post(`/police/cases/${id}/resolve`, { outcomeCode: 'resolved_on_scene' })
+      ).status,
+    ).toBeGreaterThanOrEqual(400);
+
+    expect((await h.as(w.dispatcherA).post(`/police/cases/${id}/close`)).status).toBe(200);
+    const closedAgain = await h.as(w.adminA).post(`/police/cases/${id}/close`);
+    expect(closedAgain.status).toBe(409);
+    expect(closedAgain.body.error.code).toBe('ALREADY_IN_STATE');
+    expect(await AuditLogModel.countDocuments({ action: 'case.close' })).toBe(1);
+    expect(
+      await NotificationModel.countDocuments({
+        user: w.citizen._id,
+        body: 'Your case has been closed.',
+      }),
+    ).toBe(1);
+    expect(String((await PoliceCaseModel.findById(id))?.closedBy)).toBe(w.dispatcherA.id);
+
+    const other = await report(w.citizen);
+    await h
+      .as(w.dispatcherA)
+      .post(`/police/cases/${other}/reject`, { reason: 'Not a police matter.' });
+    expect(
+      (
+        await h
+          .as(w.adminA)
+          .post(`/police/cases/${other}/reject`, { reason: 'Rejecting a second time.' })
+      ).status,
+    ).toBe(409);
+    expect(await AuditLogModel.countDocuments({ action: 'case.reject' })).toBe(1);
+  });
+
   it('blocks skipping steps and acting without being the assigned primary', async () => {
     const w = await world();
     const id = await assigned(w);
