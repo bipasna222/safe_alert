@@ -76,8 +76,12 @@ export const pushService = {
         const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
         return result === PermissionsAndroid.RESULTS.GRANTED ? 'granted' : 'denied';
       }
-      // Critical alerts need an Apple entitlement; they are not requested here.
-      return fromStatus(await requestPermission(m, { alert: true, badge: true, sound: true }));
+      // Critical Alerts (sound through silent mode / Focus) need Apple's special entitlement;
+      // asking without it is pointless, so it is requested only in builds that have it. The
+      // person can still decline, and iOS then delivers alerts as ordinary notifications.
+      return fromStatus(
+        await requestPermission(m, { alert: true, badge: true, sound: true, ...(env.iosCriticalAlerts ? { criticalAlert: true } : {}) }),
+      );
     } catch {
       return 'denied';
     }

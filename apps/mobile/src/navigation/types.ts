@@ -1,6 +1,6 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { ReportKind } from '@/api';
-import type { Audience } from '@/features/push/pushPayload';
+import type { AlertTier, Audience } from '@/features/push/pushPayload';
 
 export type SafetyTopic = 'flood' | 'landslide' | 'earthquake' | 'fire' | 'road' | 'crime' | 'other';
 
@@ -21,6 +21,11 @@ export type ReportFlowParamList = {
 };
 
 export interface EmergencyWarningParams {
+  /** An official alert: the screen loads its current state (updates, all-clear, expiry). */
+  alertId?: string;
+  tier?: AlertTier;
+  /** The push that opened the screen, for a best-effort "opened" receipt. */
+  deliveryId?: string;
   notificationId?: string;
   zoneId?: string;
   title?: string;

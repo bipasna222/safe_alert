@@ -89,6 +89,7 @@ jest.mock('expo-image-picker', () => ({
 
 jest.mock('expo-audio', () => ({
   RecordingPresets: { HIGH_QUALITY: {} },
+  createAudioPlayer: jest.fn(() => ({ loop: false, volume: 1, play: jest.fn(), pause: jest.fn(), remove: jest.fn() })),
   requestRecordingPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true })),
   setAudioModeAsync: jest.fn(() => Promise.resolve()),
   useAudioRecorder: jest.fn(() => ({ prepareToRecordAsync: jest.fn(), record: jest.fn(), stop: jest.fn(), uri: null })),

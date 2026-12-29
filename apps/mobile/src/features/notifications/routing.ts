@@ -3,8 +3,15 @@ import type { RootStackParamList } from '@/navigation/types';
 
 type Destination = { [K in keyof RootStackParamList]: { name: K; params: RootStackParamList[K] } }[keyof RootStackParamList];
 
-/** Where tapping an inbox entry leads. Critical alerts open the emergency warning screen. */
+/** Where tapping an inbox entry leads. Official alerts open the alert screen in their current state. */
 export function destinationFor(notification: AppNotification): Destination | null {
+  if (notification.related?.model === 'Alert') {
+    const audience = notification.audience === 'inside_zone' || notification.audience === 'outside_zone' ? notification.audience : 'not_applicable';
+    return {
+      name: 'EmergencyWarning',
+      params: { alertId: notification.related.id, notificationId: notification.id, title: notification.title, body: notification.body, audience },
+    };
+  }
   if (notification.type === 'alert_critical' || notification.priority === 'critical') {
     const audience = notification.audience === 'inside_zone' || notification.audience === 'outside_zone' ? notification.audience : 'not_applicable';
     return {

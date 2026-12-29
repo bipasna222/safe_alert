@@ -419,6 +419,18 @@ export const en = {
   'warning.until': 'Valid until {date}',
   'warning.loading': 'Loading details…',
   'warning.zoneUnavailable': 'More details about this area are not available right now.',
+  'warning.label.emergency': 'Emergency warning',
+  'warning.label.informational': 'Disaster information',
+  'warning.label.all_clear': 'All clear',
+  'warning.label.expired': 'Alert ended',
+  'warning.areaLabel': 'Affected area: {area}',
+  'warning.officialInstructions': 'Official instructions',
+  'warning.ifThere': 'If you are in the affected area',
+  'warning.stopSound': 'Stop sound',
+  'warning.updatedAt': 'Updated {date}',
+  'warning.endedAt': 'This alert ended on {date}. Follow local authorities for current advice.',
+  'warning.clearedAt': 'Called off by officials on {date}.',
+  'warning.alertUnavailable': 'The latest details could not be loaded. Follow local authorities and try again when you have a connection.',
 
   // --- safety info -------------------------------------------------------------------------
   'safety.title': 'Safety and emergency information',

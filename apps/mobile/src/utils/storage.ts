@@ -18,7 +18,10 @@ const KEYS = {
   installationId: 'safealert.installationId',
   locationAsked: 'safealert.locationAsked',
   pushAsked: 'safealert.pushAsked',
+  seenAlerts: 'safealert.seenAlerts.v1',
 } as const;
+
+const SEEN_ALERTS_MAX = 100;
 
 const SECURE_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
@@ -58,6 +61,19 @@ export const prefs = {
     return (await AsyncStorage.getItem(KEYS.pushAsked)) === '1';
   },
   setAskedPush: () => AsyncStorage.setItem(KEYS.pushAsked, '1'),
+  /** Alert versions (`id@updatedAt`) already shown full-screen, so a resume check never repeats one. */
+  async seenAlerts(): Promise<string[]> {
+    try {
+      const parsed = JSON.parse((await AsyncStorage.getItem(KEYS.seenAlerts)) ?? '[]') as unknown;
+      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+    } catch {
+      return [];
+    }
+  },
+  async markAlertSeen(key: string): Promise<void> {
+    const seen = (await prefs.seenAlerts()).filter((k) => k !== key);
+    await AsyncStorage.setItem(KEYS.seenAlerts, JSON.stringify([...seen, key].slice(-SEEN_ALERTS_MAX)));
+  },
   /** Random per-install id; lets the backend stop pushes to exactly this device on logout. */
   async installationId(): Promise<string> {
     const existing = await AsyncStorage.getItem(KEYS.installationId);

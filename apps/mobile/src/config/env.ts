@@ -8,7 +8,7 @@ import Constants from 'expo-constants';
 
 const trimSlash = (value: string) => value.trim().replace(/\/+$/, '');
 
-const extra = (Constants.expoConfig?.extra ?? {}) as { appEnv?: string; firebaseConfigured?: boolean };
+const extra = (Constants.expoConfig?.extra ?? {}) as { appEnv?: string; firebaseConfigured?: boolean; iosCriticalAlerts?: boolean };
 
 export const env = {
   appEnv: extra.appEnv ?? 'development',
@@ -19,6 +19,8 @@ export const env = {
     folder: (process.env.EXPO_PUBLIC_CLOUDINARY_FOLDER ?? 'safealert/reports').trim(),
   },
   firebaseConfigured: extra.firebaseConfigured === true,
+  /** Built with Apple's Critical Alerts entitlement (app.config.ts, IOS_CRITICAL_ALERTS). */
+  iosCriticalAlerts: extra.iosCriticalAlerts === true,
   appVersion: Constants.expoConfig?.version ?? '0.0.0',
 } as const;
 

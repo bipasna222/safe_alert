@@ -418,6 +418,18 @@ export const ne: Record<TranslationKey, string> = {
   'warning.until': '{date} सम्म मान्य',
   'warning.loading': 'विवरण लोड हुँदैछ…',
   'warning.zoneUnavailable': 'यो क्षेत्रबारे थप विवरण अहिले उपलब्ध छैन।',
+  'warning.label.emergency': 'आपतकालीन चेतावनी',
+  'warning.label.informational': 'विपद् सम्बन्धी जानकारी',
+  'warning.label.all_clear': 'खतरा टरेको',
+  'warning.label.expired': 'चेतावनी समाप्त',
+  'warning.areaLabel': 'प्रभावित क्षेत्र: {area}',
+  'warning.officialInstructions': 'आधिकारिक निर्देशन',
+  'warning.ifThere': 'तपाईं प्रभावित क्षेत्रमा हुनुहुन्छ भने',
+  'warning.stopSound': 'आवाज बन्द गर्नुहोस्',
+  'warning.updatedAt': '{date} मा अद्यावधिक',
+  'warning.endedAt': 'यो चेतावनी {date} मा समाप्त भयो। हालको सल्लाहका लागि स्थानीय अधिकारीको निर्देशन पालना गर्नुहोस्।',
+  'warning.clearedAt': 'अधिकारीहरूले {date} मा फिर्ता लिए।',
+  'warning.alertUnavailable': 'पछिल्लो विवरण लोड हुन सकेन। स्थानीय अधिकारीको निर्देशन पालना गर्नुहोस् र इन्टरनेट भएपछि फेरि प्रयास गर्नुहोस्।',
 
   // --- safety info -------------------------------------------------------------------------
   'safety.title': 'सुरक्षा र आपतकालीन जानकारी',
