@@ -37,7 +37,9 @@ export interface ConfirmDialogProps {
   /** Ask for a written reason (recorded in the audit log / shown to the reporter, per action). */
   reason?: { label: string; minLength: number; hint?: string; placeholder?: string };
   /** An explicit acknowledgement the user must tick before confirming. */
-  acknowledge?: string;
+  acknowledge?: string | undefined;
+  /** Extra condition from fields placed in `children` (e.g. a form inside the dialog). */
+  canConfirm?: boolean;
   onConfirm: (reason: string) => Promise<unknown>;
   onClose: () => void;
 }
@@ -47,7 +49,7 @@ export interface ConfirmDialogProps {
  * this dialog. It cannot be confirmed until its requirements are met, shows the server's
  * refusal inline (the dialog stays open so nothing is lost), and blocks double submission.
  */
-export function ConfirmDialog({ open, title, description, children, confirmLabel, tone = 'primary', reason, acknowledge, onConfirm, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, description, children, confirmLabel, tone = 'primary', reason, acknowledge, canConfirm = true, onConfirm, onClose }: ConfirmDialogProps) {
   const [text, setText] = useState('');
   const [ack, setAck] = useState(false);
   const [pending, setPending] = useState(false);
@@ -61,7 +63,7 @@ export function ConfirmDialog({ open, title, description, children, confirmLabel
     }
   }, [open]);
 
-  const ready = (!reason || text.trim().length >= reason.minLength) && (!acknowledge || ack);
+  const ready = canConfirm && (!reason || text.trim().length >= reason.minLength) && (!acknowledge || ack);
   const submit = async () => {
     setPending(true);
     setError(null);

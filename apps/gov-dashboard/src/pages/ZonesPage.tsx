@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, CheckCircle2, CornerUpLeft, FilePen, Plus, Save, Send, Siren, Trash2, X } from 'lucide-react';
-import { useMemo, useReducer, useState } from 'react';
+import { useMemo, useReducer, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { alerts as alertsApi, reports as reportsApi, zones as zonesApi, type ZoneInput } from '../api/endpoints';
@@ -232,7 +232,7 @@ function ZoneDetail({ zone }: { zone: Zone }) {
   const untilIso = validUntil ? fromLocalInput(validUntil) : '';
   const untilValid = Boolean(untilIso) && new Date(untilIso).getTime() > Date.now();
 
-  const details: [string, React.ReactNode][] = [
+  const details: [string, ReactNode][] = [
     ['Hazard', titleCase(zone.hazardType)],
     ['Severity', <Badge key="s" tone={statusTone(zone.severity)}>{titleCase(zone.severity)}</Badge>],
     ['Area', formatKm2(zone.areaKm2)],
@@ -303,7 +303,8 @@ function ZoneDetail({ zone }: { zone: Zone }) {
       )}
 
       <ConfirmDialog open={dialog === 'submit'} title="Submit this zone for approval?" description="A different Government Admin will review the boundary. Every danger zone must have an end time; it can be lifted earlier." confirmLabel="Submit for approval"
-        onConfirm={async () => { if (!untilValid) throw new ApiError(400, 'VALIDATION_FAILED', 'Choose an end time in the future.'); refresh(await zonesApi.submit(zone.id, untilIso)); toast.success('Submitted for approval.'); }} onClose={close}>
+        canConfirm={untilValid}
+        onConfirm={async () => { refresh(await zonesApi.submit(zone.id, untilIso)); toast.success('Submitted for approval.'); }} onClose={close}>
         <Field label="Valid until (Nepal time)" htmlFor="valid-until" error={validUntil && !untilValid ? 'Must be in the future.' : undefined}><Input id="valid-until" type="datetime-local" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} /></Field>
       </ConfirmDialog>
       <ConfirmDialog open={dialog === 'discard'} tone="danger" title="Discard this draft?" description="The draft is removed. This is recorded in the audit log." confirmLabel="Discard draft"

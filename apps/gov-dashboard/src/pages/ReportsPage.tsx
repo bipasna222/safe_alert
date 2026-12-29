@@ -1,19 +1,18 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { reports as reportsApi, type ReportFilters } from '../api/endpoints';
 import type { GovReport, RevealedContact } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { EvidenceViewer } from '../components/EvidenceViewer';
 import { MapView } from '../components/map/MapView';
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, KeyValue, PageHeader, Select, Spinner, statusTone, Textarea } from '../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, KeyValue, PageHeader, Select, Spinner, statusTone } from '../components/ui';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { formatCoord, formatDateTime, titleCase } from '../lib/format';
 
-const STATUSES = ['submitted', 'under_review', 'needs_info', 'verified', 'rejected', 'duplicate', 'resolved', 'cancelled'];
-const CATEGORIES = ['flood', 'landslide', 'earthquake', 'fire', 'storm_lightning', 'avalanche', 'building_collapse', 'road_blockage', 'other'];
+import { CATEGORIES, REPORT_STATUSES as STATUSES } from '../lib/vocabulary';
 
 export function ReportsPage() {
   const navigate = useNavigate();
@@ -118,7 +117,7 @@ export function ReportDetailPage() {
               ['Severity (by reporter)', r.selfSeverity ? titleCase(r.selfSeverity) : '—'],
               ...(r.reviewNote ? [['Review note', r.reviewNote] as [string, string]] : []),
               ...(r.rejectionReason ? [['Rejection reason', r.rejectionReason] as [string, string]] : []),
-              ...(r.duplicateOf ? [['Duplicate of', <Link key="d" className="text-navy-700 underline" to={`/reports/${r.duplicateOf}`}>{r.duplicateOf}</Link>] as [string, React.ReactNode]] : []),
+              ...(r.duplicateOf ? [['Duplicate of', <Link key="d" className="text-navy-700 underline" to={`/reports/${r.duplicateOf}`}>{r.duplicateOf}</Link>] as [string, ReactNode]] : []),
             ]} />
           </Card>
           <Card title="Evidence"><EvidenceViewer media={r.media} /></Card>
@@ -174,7 +173,6 @@ export function ReportDetailPage() {
       <Modal open={contact !== null} title="Reporter contact (confidential)" onClose={() => setContact(null)}>
         {contact && (<div className="space-y-2 text-sm"><KeyValue items={[['Name', contact.displayName], ['Phone', contact.phone ?? '—'], ['E-mail', contact.email ?? '—'], ['Language', contact.language === 'ne' ? 'Nepali' : 'English']]} /><p className="rounded bg-amber-50 p-2 text-xs text-amber-900">Do not copy these details elsewhere. Close this window when done.</p><div className="text-right"><Button onClick={() => setContact(null)}>Close</Button></div></div>)}
       </Modal>
-      {act.isError && <Textarea className="sr-only" readOnly aria-hidden value="" />}
     </>
   );
 }
