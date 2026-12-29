@@ -7,9 +7,11 @@ import { testConfig } from '../helpers/factories.js';
 const logger = pino({ level: 'silent' });
 const appWith = (options: { dbUp?: boolean; rateMax?: number } = {}) =>
   createApp({
-    config: testConfig(
-      options.rateMax ? { rateLimit: { windowMs: 60_000, max: options.rateMax } } : {},
-    ),
+    // A 1 kB body limit keeps the "payload too large" test small.
+    config: testConfig({
+      http: { bodyLimit: '1kb' },
+      ...(options.rateMax ? { rateLimit: { max: options.rateMax } } : {}),
+    }),
     logger,
     checkDatabase: async () => options.dbUp ?? true,
   });

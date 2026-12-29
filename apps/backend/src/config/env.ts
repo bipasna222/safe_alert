@@ -60,8 +60,57 @@ const envSchema = z
       .min(1000)
       .default(15 * 60 * 1000),
     RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(300),
+    /** Stricter per-IP limit shared by login, registration and password-reset endpoints. */
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+    /** Per-user limit on creating reports / SOS (spam control; SOS has its own, higher cap). */
+    REPORT_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
+
+    /**
+     * HMAC secret for access tokens and reset codes. Required, no default, and long enough
+     * to resist brute force. Generate with `openssl rand -base64 48`.
+     */
+    JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
+    JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+    REFRESH_TTL_CITIZEN_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(3600)
+      .default(30 * 24 * 3600),
+    REFRESH_TTL_STAFF_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(900)
+      .default(12 * 3600),
+    /** bcrypt work factor. Production must use at least 12; tests may lower it for speed. */
+    BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+
+    /**
+     * How password-reset codes are delivered. `log` writes the code to the server log and is
+     * for local development only. `disabled` sends nothing until an SMS/e-mail provider is
+     * wired in (decision D2), so password reset is unavailable in that mode.
+     */
+    OTP_DELIVERY: z.enum(['log', 'disabled']).optional(),
+    /** Serve Swagger UI at /api/docs and the spec at /api/v1/openapi.json. */
+    DOCS_ENABLED: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((value) => (value === undefined ? undefined : value === 'true')),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && env.BCRYPT_COST < 12) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BCRYPT_COST'],
+        message: 'BCRYPT_COST must be at least 12 in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.OTP_DELIVERY === 'log') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OTP_DELIVERY'],
+        message: 'OTP_DELIVERY=log would write reset codes to the logs; not allowed in production',
+      });
+    }
     if (env.NODE_ENV === 'production' && csv(env.CORS_ORIGINS).length === 0) {
       ctx.addIssue({
         code: 'custom',
@@ -81,8 +130,17 @@ export interface AppConfig {
     corsOrigins: string[];
     trustProxy: number | false;
     bodyLimit: string;
-    rateLimit: { windowMs: number; max: number };
+    rateLimit: { windowMs: number; max: number; authMax: number; reportMax: number };
   };
+  auth: {
+    jwtSecret: string;
+    accessTtlSeconds: number;
+    refreshTtlCitizenSeconds: number;
+    refreshTtlStaffSeconds: number;
+    bcryptCost: number;
+    otpDelivery: 'log' | 'disabled';
+  };
+  docsEnabled: boolean;
 }
 
 export class ConfigError extends Error {
@@ -114,7 +172,21 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       corsOrigins: csv(env.CORS_ORIGINS),
       trustProxy: env.TRUST_PROXY,
       bodyLimit: env.BODY_LIMIT,
-      rateLimit: { windowMs: env.RATE_LIMIT_WINDOW_MS, max: env.RATE_LIMIT_MAX },
+      rateLimit: {
+        windowMs: env.RATE_LIMIT_WINDOW_MS,
+        max: env.RATE_LIMIT_MAX,
+        authMax: env.AUTH_RATE_LIMIT_MAX,
+        reportMax: env.REPORT_RATE_LIMIT_MAX,
+      },
     },
+    auth: {
+      jwtSecret: env.JWT_ACCESS_SECRET,
+      accessTtlSeconds: env.JWT_ACCESS_TTL_SECONDS,
+      refreshTtlCitizenSeconds: env.REFRESH_TTL_CITIZEN_SECONDS,
+      refreshTtlStaffSeconds: env.REFRESH_TTL_STAFF_SECONDS,
+      bcryptCost: env.BCRYPT_COST,
+      otpDelivery: env.OTP_DELIVERY ?? (env.NODE_ENV === 'production' ? 'disabled' : 'log'),
+    },
+    docsEnabled: env.DOCS_ENABLED ?? env.NODE_ENV !== 'production',
   };
 }

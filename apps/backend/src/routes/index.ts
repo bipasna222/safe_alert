@@ -1,17 +1,38 @@
-import { Router, type RequestHandler } from 'express';
-import { createHealthRouter, type HealthDependencies } from '../modules/health/health.routes.js';
-import { createZonesRouter } from '../modules/zones/zones.routes.js';
+import type { AppContext } from '../context.js';
+import { createRouteLimiters } from '../middleware/rateLimiter.js';
+import { createAuthService } from '../modules/auth/auth.service.js';
+import { auditRoutes } from '../modules/audit/audit.routes.js';
+import { authRoutes } from '../modules/auth/auth.routes.js';
+import { healthRoutes, type HealthDependencies } from '../modules/health/health.routes.js';
+import { stationsRoutes } from '../modules/police/stations.routes.js';
+import { createStaffService } from '../modules/staff/staff.service.js';
+import { staffRoutes } from '../modules/staff/staff.routes.js';
+import { notificationsRoutes } from '../modules/notifications/notifications.routes.js';
+import { createProfileService } from '../modules/users/profile.service.js';
+import { profileRoutes } from '../modules/users/profile.routes.js';
+import { zonesRoutes } from '../modules/zones/zones.routes.js';
+import { RouteRegistry } from '../openapi/registry.js';
 
 /**
- * `/api/v1` router. Health is mounted before the rate limiter so load-balancer probes are
- * never throttled.
+ * Declares every API endpoint. Adding a feature = create its `*Routes()` and register it
+ * here; it is then validated, protected, documented and covered by the generated security
+ * tests automatically.
  */
-export function createApiRouter(
-  deps: HealthDependencies & { rateLimiter: RequestHandler },
-): Router {
-  const router = Router();
-  router.use('/health', createHealthRouter(deps));
-  router.use(deps.rateLimiter);
-  router.use('/zones', createZonesRouter());
-  return router;
+export function buildRegistry(ctx: AppContext, deps: HealthDependencies): RouteRegistry {
+  const registry = new RouteRegistry();
+  const limiters = createRouteLimiters(ctx.config);
+
+  const auth = createAuthService(ctx);
+  const profile = createProfileService(ctx);
+
+  registry.addAll(healthRoutes(deps));
+  registry.addAll(authRoutes(auth, limiters));
+  registry.addAll(profileRoutes(profile));
+  registry.addAll(stationsRoutes());
+  registry.addAll(staffRoutes(createStaffService(ctx)));
+  registry.addAll(auditRoutes());
+  registry.addAll(notificationsRoutes());
+  registry.addAll(zonesRoutes());
+
+  return registry;
 }

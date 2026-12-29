@@ -45,6 +45,17 @@ export type CaseSource = (typeof CASE_SOURCES)[number];
 export const CASE_PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
 export type CasePriority = (typeof CASE_PRIORITIES)[number];
 
+/**
+ * Numeric rank (0 = most urgent). Sorting by the priority *string* would order
+ * critical, high, low, medium alphabetically; dispatch queues sort by this rank instead.
+ */
+export const PRIORITY_RANK: Readonly<Record<CasePriority, number>> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+};
+
 export const CASE_STATUSES = [
   'new',
   'triaged',
@@ -65,9 +76,11 @@ export const CASE_TRANSITIONS: TransitionMap<CaseStatus> = {
   new: ['triaged', 'assigned', 'rejected', 'escalated'], // SOS may be assigned straight from `new`
   triaged: ['assigned', 'rejected', 'escalated'],
   assigned: ['acknowledged', 'triaged', 'escalated'],
-  acknowledged: ['en_route', 'on_scene', 'escalated'],
-  en_route: ['on_scene', 'escalated'],
-  on_scene: ['resolved', 'escalated'],
+  // `assigned` is reachable again from the field states so a dispatcher can reassign a case
+  // whose officer cannot continue (the new officer must acknowledge afresh).
+  acknowledged: ['en_route', 'on_scene', 'assigned', 'escalated'],
+  en_route: ['on_scene', 'assigned', 'escalated'],
+  on_scene: ['resolved', 'assigned', 'escalated'],
   resolved: ['closed', 'on_scene'],
   closed: ['reopened'],
   reopened: ['triaged'],
@@ -91,6 +104,8 @@ export interface IPoliceCase {
   source: CaseSource;
   category: PoliceCaseCategory;
   priority: CasePriority;
+  /** Derived from `priority`; lets queues sort most-urgent-first. */
+  priorityRank: number;
   status: CaseStatus;
   isSos: boolean;
 
@@ -128,6 +143,7 @@ const policeCaseSchema = new Schema<IPoliceCase>(
     source: { type: String, enum: CASE_SOURCES, required: true },
     category: { type: String, enum: POLICE_CASE_CATEGORIES, required: true },
     priority: { type: String, enum: CASE_PRIORITIES, default: 'medium' },
+    priorityRank: { type: Number, min: 0, max: 3 },
     status: { type: String, enum: CASE_STATUSES, default: 'new' },
     isSos: { type: Boolean, default: false },
 
@@ -164,7 +180,9 @@ stateMachinePlugin(policeCaseSchema, {
 policeCaseSchema.index({ caseNumber: 1 }, { unique: true });
 policeCaseSchema.index({ incidentLocation: '2dsphere' });
 // Dispatch queue: "open cases of station X, most urgent first".
-policeCaseSchema.index({ station: 1, status: 1, priority: 1, createdAt: -1 });
+policeCaseSchema.index({ station: 1, status: 1, priorityRank: 1, createdAt: -1 });
+policeCaseSchema.index({ station: 1, priorityRank: 1, _id: 1 }); // queue sorted by urgency
+policeCaseSchema.index({ station: 1, createdAt: -1 });
 policeCaseSchema.index({ reporter: 1, createdAt: -1 }); // citizen "my reports"
 policeCaseSchema.index({ status: 1, ackDeadlineAt: 1 }); // escalation sweeper
 policeCaseSchema.index(
@@ -180,6 +198,7 @@ policeCaseSchema.pre('validate', async function () {
   }
 
   if (this.isSos && this.isNew) this.priority = 'critical';
+  this.priorityRank = PRIORITY_RANK[this.priority];
 
   const citizenOriginated = this.source === 'citizen_report' || this.source === 'sos';
   if (citizenOriginated && (!this.reporter || !this.reporterPseudonym)) {

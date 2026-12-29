@@ -10,12 +10,21 @@ import {
 } from '../../src/modules/zones/affectedArea.model.js';
 import type { PolygonalGeometry } from '../../src/utils/geo.js';
 
-/** Syntactically valid bcrypt hash. Real hashing arrives with the auth chunk. */
+/** Syntactically valid bcrypt-shaped hash for model tests that never log in. */
 export const FAKE_BCRYPT_HASH = `$2b$12$${'a'.repeat(53)}`;
 
 const unique = () => randomBytes(4).toString('hex');
 
-export const testConfig = (overrides: Partial<AppConfig['http']> = {}): AppConfig => ({
+export const TEST_JWT_SECRET = 'test-secret-test-secret-test-secret-0123456789';
+
+export interface TestConfigOverrides {
+  http?: Partial<Omit<AppConfig['http'], 'rateLimit'>>;
+  rateLimit?: Partial<AppConfig['http']['rateLimit']>;
+  auth?: Partial<AppConfig['auth']>;
+  docsEnabled?: boolean;
+}
+
+export const testConfig = (overrides: TestConfigOverrides = {}): AppConfig => ({
   env: 'test',
   isProduction: false,
   port: 0,
@@ -24,10 +33,20 @@ export const testConfig = (overrides: Partial<AppConfig['http']> = {}): AppConfi
   http: {
     corsOrigins: ['https://police.example.test'],
     trustProxy: false,
-    bodyLimit: '1kb',
-    rateLimit: { windowMs: 60_000, max: 1000 },
-    ...overrides,
+    bodyLimit: '100kb',
+    ...overrides.http,
+    rateLimit: { windowMs: 60_000, max: 100_000, authMax: 100_000, reportMax: 100_000, ...overrides.rateLimit },
   },
+  auth: {
+    jwtSecret: TEST_JWT_SECRET,
+    accessTtlSeconds: 900,
+    refreshTtlCitizenSeconds: 30 * 24 * 3600,
+    refreshTtlStaffSeconds: 12 * 3600,
+    bcryptCost: 4, // fastest legal cost; production requires >= 12
+    otpDelivery: 'log',
+    ...overrides.auth,
+  },
+  docsEnabled: overrides.docsEnabled ?? true,
 });
 
 export async function createCitizen(overrides: Record<string, unknown> = {}) {

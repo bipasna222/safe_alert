@@ -28,3 +28,16 @@ export async function recordAudit(entry: AuditEntryInput): Promise<AuditLogDocum
     ...(entry.request?.requestId ? { requestId: entry.request.requestId } : {}),
   });
 }
+
+/** Request metadata for audit entries, trimmed to what the schema accepts. */
+export function auditRequest(meta: {
+  ip?: string | undefined;
+  userAgent?: string | undefined;
+  requestId?: string | undefined;
+}): NonNullable<AuditEntryInput['request']> {
+  return {
+    ...(meta.ip ? { ip: meta.ip } : {}),
+    ...(meta.userAgent ? { userAgent: meta.userAgent.slice(0, 300) } : {}),
+    ...(meta.requestId ? { requestId: meta.requestId } : {}),
+  };
+}

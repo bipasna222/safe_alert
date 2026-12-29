@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from '../../src/config/env.js';
 
-const base = { MONGODB_URI: 'mongodb://127.0.0.1:27017/safealert' };
+const base = {
+  MONGODB_URI: 'mongodb://127.0.0.1:27017/safealert',
+  JWT_ACCESS_SECRET: 'x'.repeat(40),
+};
 
 describe('loadConfig', () => {
   it('applies safe defaults', () => {
