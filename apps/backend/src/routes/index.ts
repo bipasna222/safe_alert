@@ -1,5 +1,9 @@
 import type { AppContext } from '../context.js';
 import { createRouteLimiters } from '../middleware/rateLimiter.js';
+import { createAlertsService } from '../modules/alerts/alerts.service.js';
+import { alertsRoutes } from '../modules/alerts/alerts.routes.js';
+import { createStatsService } from '../modules/government/stats.service.js';
+import { statsRoutes } from '../modules/government/stats.routes.js';
 import { createAuthService } from '../modules/auth/auth.service.js';
 import { auditRoutes } from '../modules/audit/audit.routes.js';
 import { authRoutes } from '../modules/auth/auth.routes.js';
@@ -45,6 +49,8 @@ export function buildRegistry(ctx: AppContext, deps: HealthDependencies): RouteR
   registry.addAll(govReportsRoutes(createGovReportsService(ctx)));
   registry.addAll(casesRoutes(createCasesService(ctx)));
   registry.addAll(locationRoutes(createLocationService(ctx)));
+  registry.addAll(alertsRoutes(createAlertsService(ctx)));
+  registry.addAll(statsRoutes(createStatsService(ctx)));
   registry.addAll(notificationsRoutes());
   registry.addAll(zonesRoutes());
   registry.addAll(zonesAdminRoutes(createZonesAdminService(ctx)));
