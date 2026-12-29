@@ -6,19 +6,19 @@ import { notificationsService } from './notifications.service.js';
 import type { listNotificationsQuerySchema } from './notifications.validation.js';
 
 export const notificationsController = {
-  async list(req: Request, res: Response): Promise<void> {
+  list: async (req: Request, res: Response): Promise<void> => {
     const query = getValidated<typeof listNotificationsQuerySchema>(req, 'query');
     const page = await notificationsService.list(requireAuth(req).userId, query);
     sendSuccess(res, page.items, { meta: page.meta });
   },
-  async unreadCount(req: Request, res: Response): Promise<void> {
+  unreadCount: async (req: Request, res: Response): Promise<void> => {
     sendSuccess(res, { unread: await notificationsService.unreadCount(requireAuth(req).userId) });
   },
-  async markRead(req: Request, res: Response): Promise<void> {
+  markRead: async (req: Request, res: Response): Promise<void> => {
     const { id } = getValidated<typeof idParamsSchema>(req, 'params');
     sendSuccess(res, await notificationsService.markRead(requireAuth(req).userId, id));
   },
-  async markAllRead(req: Request, res: Response): Promise<void> {
+  markAllRead: async (req: Request, res: Response): Promise<void> => {
     sendSuccess(res, { marked: await notificationsService.markAllRead(requireAuth(req).userId) });
   },
 };

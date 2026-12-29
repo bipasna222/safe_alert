@@ -6,7 +6,7 @@ import { auditReadService } from './audit.read.service.js';
 import type { listAuditQuerySchema } from './audit.validation.js';
 
 export const auditController = {
-  async list(req: Request, res: Response): Promise<void> {
+  list: async (req: Request, res: Response): Promise<void> => {
     const query = getValidated<typeof listAuditQuerySchema>(req, 'query');
     const page = await auditReadService.list(requireAuth(req), query, clientMeta(req));
     sendSuccess(res, page.items, { meta: page.meta });

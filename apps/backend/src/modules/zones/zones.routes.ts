@@ -14,7 +14,15 @@ const exampleZone = {
   severity: 'high',
   geometry: {
     type: 'Polygon',
-    coordinates: [[[85.3, 27.68], [85.34, 27.68], [85.34, 27.72], [85.3, 27.72], [85.3, 27.68]]],
+    coordinates: [
+      [
+        [85.3, 27.68],
+        [85.34, 27.68],
+        [85.34, 27.72],
+        [85.3, 27.72],
+        [85.3, 27.68],
+      ],
+    ],
   },
   areaKm2: 17.6,
   validFrom: '2026-12-29T06:00:00.000Z',
@@ -44,7 +52,14 @@ export function zonesRoutes(): RouteSpec[] {
           description: 'A page of zones',
           schema: publicZoneSchema,
           paged: true,
-          example: okBody([exampleZone], { limit: 20, count: 1, hasMore: false, nextCursor: null, sortBy: 'approvedAt', order: 'desc' }),
+          example: okBody([exampleZone], {
+            limit: 20,
+            count: 1,
+            hasMore: false,
+            nextCursor: null,
+            sortBy: 'approvedAt',
+            order: 'desc',
+          }),
         },
       },
       handler: controller.listActive,

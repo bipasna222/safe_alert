@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { checkPointCoordinates } from './geo.js';
 import { E164_PATTERN, normalizePhone } from './phone.js';
 import { LOCATION_SOURCES } from '../modules/reports/disasterReport.model.js';
-import { CITIZEN_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, isCommonPassword } from '../modules/auth/password.service.js';
+import {
+  CITIZEN_PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  isCommonPassword,
+} from '../modules/auth/password.service.js';
 
 /** Zod building blocks shared by several modules. All object schemas built from them are strict. */
 
@@ -17,7 +21,10 @@ export const phoneSchema = z
   .min(7)
   .max(25)
   .transform((value) => normalizePhone(value))
-  .refine((value) => E164_PATTERN.test(value), 'must be a valid phone number, e.g. 9841234567 or +9779841234567')
+  .refine(
+    (value) => E164_PATTERN.test(value),
+    'must be a valid phone number, e.g. 9841234567 or +9779841234567',
+  )
   .meta({ example: '9841234567', description: 'Nepali mobile numbers may omit +977' });
 
 export const emailSchema = z
@@ -34,7 +41,10 @@ export const passwordSchema = z
   .min(CITIZEN_PASSWORD_MIN_LENGTH)
   .max(PASSWORD_MAX_LENGTH)
   .refine((value) => !isCommonPassword(value), 'is too common')
-  .meta({ example: 'correct-horse-battery', description: `At least ${CITIZEN_PASSWORD_MIN_LENGTH} characters (staff: 12)` });
+  .meta({
+    example: 'correct-horse-battery',
+    description: `At least ${CITIZEN_PASSWORD_MIN_LENGTH} characters (staff: 12)`,
+  });
 
 export const languageSchema = z.enum(['ne', 'en']);
 
@@ -55,7 +65,13 @@ export const incidentLocationInputSchema = z
     latitude: z.number().meta({ example: 27.7172 }),
     accuracyMeters: z.number().min(0).max(100_000).optional().meta({ example: 12 }),
     source: z.enum(LOCATION_SOURCES).default('gps'),
-    address: z.string().trim().min(1).max(250).optional().meta({ example: 'Near Bagbazar bus stop' }),
+    address: z
+      .string()
+      .trim()
+      .min(1)
+      .max(250)
+      .optional()
+      .meta({ example: 'Near Bagbazar bus stop' }),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -69,7 +85,11 @@ export const mediaInputSchema = z
   .object({
     kind: z.enum(['image', 'video', 'audio']),
     publicId: z.string().trim().min(1).max(255),
-    secureUrl: z.string().trim().max(2048).regex(/^https:\/\/res\.cloudinary\.com\//, 'must be an https://res.cloudinary.com URL'),
+    secureUrl: z
+      .string()
+      .trim()
+      .max(2048)
+      .regex(/^https:\/\/res\.cloudinary\.com\//, 'must be an https://res.cloudinary.com URL'),
     format: z.string().trim().max(10).optional(),
     bytes: z.number().int().positive().optional(),
     durationSeconds: z.number().min(0).optional(),
@@ -81,5 +101,7 @@ export const idempotencyKeySchema = z.string().trim().min(8).max(100);
 /** Splits "9841234567" / "+977…" / "a@b.np" into a lookup filter for the users collection. */
 export function identifierFilter(identifier: string): { email: string } | { phone: string } {
   const trimmed = identifier.trim();
-  return trimmed.includes('@') ? { email: trimmed.toLowerCase() } : { phone: normalizePhone(trimmed) };
+  return trimmed.includes('@')
+    ? { email: trimmed.toLowerCase() }
+    : { phone: normalizePhone(trimmed) };
 }

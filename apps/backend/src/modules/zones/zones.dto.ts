@@ -15,7 +15,9 @@ export const publicZoneSchema = z
     severity: z.enum(AREA_SEVERITIES),
     geometry: z
       .object({ type: z.enum(['Polygon', 'MultiPolygon']), coordinates: z.array(z.unknown()) })
-      .meta({ description: 'GeoJSON polygon drawn by an official and approved by a second official' }),
+      .meta({
+        description: 'GeoJSON polygon drawn by an official and approved by a second official',
+      }),
     areaKm2: z.number(),
     validFrom: isoDate,
     validUntil: isoDate,

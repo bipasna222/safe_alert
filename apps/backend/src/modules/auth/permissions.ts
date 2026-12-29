@@ -59,7 +59,11 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     ...EVERY_SIGNED_IN_USER,
   ],
 
-  government_verifier: ['disaster_report:review', 'disaster_report:verify', ...EVERY_SIGNED_IN_USER],
+  government_verifier: [
+    'disaster_report:review',
+    'disaster_report:verify',
+    ...EVERY_SIGNED_IN_USER,
+  ],
 
   police_admin: [
     'police_case:read',
@@ -106,5 +110,7 @@ export function hasPermission(role: UserRole, permission: Permission): boolean {
 }
 
 export function rolesWithPermission(permission: Permission): UserRole[] {
-  return (Object.keys(ROLE_PERMISSIONS) as UserRole[]).filter((role) => hasPermission(role, permission));
+  return (Object.keys(ROLE_PERMISSIONS) as UserRole[]).filter((role) =>
+    hasPermission(role, permission),
+  );
 }

@@ -17,8 +17,10 @@ const TAG_DESCRIPTIONS: Record<string, string> = {
   Profile: 'The signed-in user’s own profile and devices (FCM tokens).',
   'Disaster reports': 'Citizen disaster reports and their status.',
   'Police reports': 'Citizen police/incident reports and SOS, and their status.',
-  'Government verification': 'Verification queue for disaster reports (Government Admin, Verifier).',
-  'Police cases': 'Dispatch queue, assignment and case lifecycle (Police Admin, Dispatcher, Officer).',
+  'Government verification':
+    'Verification queue for disaster reports (Government Admin, Verifier).',
+  'Police cases':
+    'Dispatch queue, assignment and case lifecycle (Police Admin, Dispatcher, Officer).',
   Officers: 'Officer availability and duty status.',
   Stations: 'Police stations.',
   Staff: 'Secure provisioning and management of government and police staff accounts.',
@@ -70,7 +72,9 @@ function accessDescription(spec: RouteSpec): string {
     case 'authenticated':
       return '**Access:** any signed-in user.';
     case 'permission':
-      return `**Access:** requires permission \`${spec.access.permission}\` — roles: ${rolesWithPermission(spec.access.permission)
+      return `**Access:** requires permission \`${spec.access.permission}\` — roles: ${rolesWithPermission(
+        spec.access.permission,
+      )
         .map((role) => `\`${role}\``)
         .join(', ')}. Records outside the caller’s scope return \`404\`.`;
   }
@@ -82,7 +86,9 @@ function responseObject(spec: ResponseSpec, defs: Record<string, Json>): Json {
       description: spec.description,
       ...(spec.example === undefined
         ? {}
-        : { content: { 'application/json': { schema: { type: 'object' }, example: spec.example } } }),
+        : {
+            content: { 'application/json': { schema: { type: 'object' }, example: spec.example } },
+          }),
     };
   }
   const envelope = spec.paged ? pagedEnvelope(spec.schema) : successEnvelope(spec.schema);
@@ -117,7 +123,12 @@ function standardResponses(defs: Record<string, Json>): Record<string, Json> {
     BadRequest: make(
       'Validation failed. `details` lists each offending field.',
       errorExample('VALIDATION_FAILED', 'Request validation failed', [
-        { location: 'body', path: 'password', message: 'Too small: expected string to have >=8 characters', code: 'too_small' },
+        {
+          location: 'body',
+          path: 'password',
+          message: 'Too small: expected string to have >=8 characters',
+          code: 'too_small',
+        },
       ]),
     ),
     Unauthorized: make(
@@ -157,11 +168,15 @@ function operationFor(spec: RouteSpec, defs: Record<string, Json>): Json {
     responses[status] = responseObject(response, defs);
   }
   const addRef = (status: number, name: string) => {
-    if (!(String(status) in responses)) responses[String(status)] = { $ref: `#/components/responses/${name}` };
+    if (!(String(status) in responses))
+      responses[String(status)] = { $ref: `#/components/responses/${name}` };
   };
   if (spec.request?.params || spec.request?.query || spec.request?.body) addRef(400, 'BadRequest');
   if (spec.access.type !== 'public') addRef(401, 'Unauthorized');
-  if (spec.access.type === 'permission' || (spec.access.type === 'authenticated' && !spec.access.allowPasswordChangePending)) {
+  if (
+    spec.access.type === 'permission' ||
+    (spec.access.type === 'authenticated' && !spec.access.allowPasswordChangePending)
+  ) {
     addRef(403, 'Forbidden');
   }
   addRef(429, 'TooManyRequests');
@@ -201,7 +216,7 @@ export function buildOpenApiDocument(registry: RouteRegistry): Json {
   for (const spec of registry.routes) {
     const path = toOpenApiPath(spec.path);
     paths[path] ??= {};
-    (paths[path] as Json)[spec.method] = operationFor(spec, defs);
+    paths[path][spec.method] = operationFor(spec, defs);
     for (const tag of spec.tags) if (!tagOrder.includes(tag)) tagOrder.push(tag);
   }
 
@@ -239,5 +254,7 @@ export function buildOpenApiDocument(registry: RouteRegistry): Json {
     },
   };
 
-  return JSON.parse(JSON.stringify(document).replaceAll('#/$defs/', '#/components/schemas/')) as Json;
+  return JSON.parse(
+    JSON.stringify(document).replaceAll('#/$defs/', '#/components/schemas/'),
+  ) as Json;
 }

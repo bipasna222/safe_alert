@@ -22,8 +22,26 @@ export function auditRoutes(): RouteSpec[] {
           schema: auditEntrySchema,
           paged: true,
           example: okBody(
-            [{ id: '6772a1f2c4e1b2a3d4e5f6f6', action: 'staff.create', actor: { id: '6772a1f2c4e1b2a3d4e5f601', role: 'police_admin' }, target: { type: 'User', id: '6772a1f2c4e1b2a3d4e5f6e5' }, summary: 'Created dispatcher account', outcome: 'success', requestId: '3f1c6a52-0f6e-4a3a-9d7e-3b6f3d1f6a11', createdAt: '2026-12-29T10:15:00.000Z' }],
-            { limit: 20, count: 1, hasMore: false, nextCursor: null, sortBy: 'createdAt', order: 'desc' },
+            [
+              {
+                id: '6772a1f2c4e1b2a3d4e5f6f6',
+                action: 'staff.create',
+                actor: { id: '6772a1f2c4e1b2a3d4e5f601', role: 'police_admin' },
+                target: { type: 'User', id: '6772a1f2c4e1b2a3d4e5f6e5' },
+                summary: 'Created dispatcher account',
+                outcome: 'success',
+                requestId: '3f1c6a52-0f6e-4a3a-9d7e-3b6f3d1f6a11',
+                createdAt: '2026-12-29T10:15:00.000Z',
+              },
+            ],
+            {
+              limit: 20,
+              count: 1,
+              hasMore: false,
+              nextCursor: null,
+              sortBy: 'createdAt',
+              order: 'desc',
+            },
           ),
         },
       },

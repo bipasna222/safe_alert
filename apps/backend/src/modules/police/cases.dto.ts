@@ -37,7 +37,10 @@ export const policeCaseSchema = z
     priority: z.enum(CASE_PRIORITIES),
     status: z.enum(CASE_STATUSES),
     isSos: z.boolean(),
-    reporterPseudonym: z.string().optional().meta({ description: 'Contact details need an audited reveal' }),
+    reporterPseudonym: z
+      .string()
+      .optional()
+      .meta({ description: 'Contact details need an audited reveal' }),
     description: z.string(),
     incidentLocation: geoPointSchema.meta({ description: 'The REPORTED point' }),
     accuracyMeters: z.number().optional(),
@@ -49,8 +52,14 @@ export const policeCaseSchema = z
     outcomeCode: z.enum(OUTCOME_CODES).optional(),
     createdAt: isoDate,
     updatedAt: isoDate,
-    assignments: z.array(caseAssignmentSchema).optional().meta({ description: 'Only on the detail endpoint' }),
-    timeline: z.array(staffTimelineEntrySchema).optional().meta({ description: 'Only on the detail endpoint' }),
+    assignments: z
+      .array(caseAssignmentSchema)
+      .optional()
+      .meta({ description: 'Only on the detail endpoint' }),
+    timeline: z
+      .array(staffTimelineEntrySchema)
+      .optional()
+      .meta({ description: 'Only on the detail endpoint' }),
   })
   .meta({ id: 'PoliceCase' });
 
@@ -75,7 +84,14 @@ export function toPoliceCase(
     ...(doc.accuracyMeters === undefined ? {} : { accuracyMeters: doc.accuracyMeters }),
     locationSource: doc.locationSource,
     ...(doc.address ? { address: doc.address } : {}),
-    media: doc.media.map((m) => ({ kind: m.kind, publicId: m.publicId, secureUrl: m.secureUrl, ...(m.format ? { format: m.format } : {}), ...(m.bytes ? { bytes: m.bytes } : {}), ...(m.durationSeconds === undefined ? {} : { durationSeconds: m.durationSeconds }) })),
+    media: doc.media.map((m) => ({
+      kind: m.kind,
+      publicId: m.publicId,
+      secureUrl: m.secureUrl,
+      ...(m.format ? { format: m.format } : {}),
+      ...(m.bytes ? { bytes: m.bytes } : {}),
+      ...(m.durationSeconds === undefined ? {} : { durationSeconds: m.durationSeconds }),
+    })),
     ...(doc.ackDeadlineAt ? { ackDeadlineAt: doc.ackDeadlineAt.toISOString() } : {}),
     ...(doc.resolvedAt ? { resolvedAt: doc.resolvedAt.toISOString() } : {}),
     ...(doc.outcomeCode ? { outcomeCode: doc.outcomeCode } : {}),
@@ -112,8 +128,12 @@ export const officerSchema = z
     stationIds: z.array(objectId),
     dutyStatus: z.enum(['on_duty', 'off_duty', 'on_leave']),
     activeAssignments: z.number().int(),
-    available: z.boolean().meta({ description: 'On duty and without an active primary assignment' }),
-    lastLocation: geoPointSchema.optional().meta({ description: 'Only while on duty; visible to dispatchers and admins only' }),
+    available: z
+      .boolean()
+      .meta({ description: 'On duty and without an active primary assignment' }),
+    lastLocation: geoPointSchema
+      .optional()
+      .meta({ description: 'Only while on duty; visible to dispatchers and admins only' }),
     lastLocationAt: isoDate.optional(),
   })
   .meta({ id: 'Officer' });

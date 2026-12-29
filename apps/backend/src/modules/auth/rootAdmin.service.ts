@@ -1,7 +1,10 @@
 import type { AppContext } from '../../context.js';
 import { ConflictError } from '../../errors/AppError.js';
 import { recordAudit } from '../audit/audit.service.js';
-import { GovernmentAuthorityModel, type AuthorityLevel } from '../government/governmentAuthority.model.js';
+import {
+  GovernmentAuthorityModel,
+  type AuthorityLevel,
+} from '../government/governmentAuthority.model.js';
 import { UserModel } from '../users/user.model.js';
 import { generateTemporaryPassword } from './password.service.js';
 
@@ -23,10 +26,16 @@ export interface RootAdminInput {
  *
  * The password is generated here and shown once; the account must change it at first login.
  */
-export async function createRootAdmin(ctx: AppContext, input: RootAdminInput): Promise<{ id: string; temporaryPassword: string }> {
+export async function createRootAdmin(
+  ctx: AppContext,
+  input: RootAdminInput,
+): Promise<{ id: string; temporaryPassword: string }> {
   const existing = await UserModel.countDocuments({ role: 'government_admin' });
   if (existing > 0 && !input.force) {
-    throw new ConflictError('A government administrator already exists. Use --force only for recovery.', 'ROOT_ADMIN_EXISTS');
+    throw new ConflictError(
+      'A government administrator already exists. Use --force only for recovery.',
+      'ROOT_ADMIN_EXISTS',
+    );
   }
 
   const temporaryPassword = generateTemporaryPassword();
@@ -52,7 +61,9 @@ export async function createRootAdmin(ctx: AppContext, input: RootAdminInput): P
   await recordAudit({
     action: 'staff.create_root',
     target: { type: 'User', id: user._id },
-    summary: input.force ? 'Root government admin created from the CLI (forced)' : 'Root government admin created from the CLI',
+    summary: input.force
+      ? 'Root government admin created from the CLI (forced)'
+      : 'Root government admin created from the CLI',
   });
   return { id: String(user._id), temporaryPassword };
 }

@@ -58,7 +58,11 @@ export function createTokenService(auth: AppConfig['auth']): TokenService {
           issuer: ISSUER,
           audience: AUDIENCE,
         });
-        if (typeof payload === 'string' || typeof payload.sub !== 'string' || typeof payload.sid !== 'string') {
+        if (
+          typeof payload === 'string' ||
+          typeof payload.sub !== 'string' ||
+          typeof payload.sid !== 'string'
+        ) {
           throw new AuthenticationError('Invalid access token', 'AUTH_TOKEN_INVALID');
         }
         return { userId: payload.sub, sessionId: payload.sid };

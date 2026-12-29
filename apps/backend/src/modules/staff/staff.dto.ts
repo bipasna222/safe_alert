@@ -13,10 +13,21 @@ export const staffSchema = z
     lastLoginAt: isoDate.optional(),
     createdAt: isoDate,
     authority: z
-      .object({ authorityName: z.string(), level: z.string(), designation: z.string(), employeeId: z.string().optional(), districtCodes: z.array(z.string()) })
+      .object({
+        authorityName: z.string(),
+        level: z.string(),
+        designation: z.string(),
+        employeeId: z.string().optional(),
+        districtCodes: z.array(z.string()),
+      })
       .optional(),
     police: z
-      .object({ stationIds: z.array(objectId), badgeNumber: z.string(), rank: z.string().optional(), dutyStatus: z.string() })
+      .object({
+        stationIds: z.array(objectId),
+        badgeNumber: z.string(),
+        rank: z.string().optional(),
+        dutyStatus: z.string(),
+      })
       .optional(),
   })
   .meta({ id: 'Staff' });
@@ -24,6 +35,10 @@ export const staffSchema = z
 export const provisionedStaffSchema = z
   .object({
     staff: staffSchema,
-    temporaryPassword: z.string().meta({ description: 'Shown ONCE. Hand it to the new user securely; they must change it at first sign-in.', example: 'Xk7mQ2pRvN9sTwBd' }),
+    temporaryPassword: z.string().meta({
+      description:
+        'Shown ONCE. Hand it to the new user securely; they must change it at first sign-in.',
+      example: 'Xk7mQ2pRvN9sTwBd',
+    }),
   })
   .meta({ id: 'ProvisionedStaff' });

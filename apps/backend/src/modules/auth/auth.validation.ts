@@ -60,7 +60,10 @@ export const forgotPasswordBodySchema = z.object({ identifier: identifierSchema 
 export const resetPasswordBodySchema = z
   .object({
     identifier: identifierSchema,
-    code: z.string().regex(/^\d{6}$/, 'must be 6 digits').meta({ example: '482915' }),
+    code: z
+      .string()
+      .regex(/^\d{6}$/, 'must be 6 digits')
+      .meta({ example: '482915' }),
     newPassword: passwordSchema,
   })
   .strict();

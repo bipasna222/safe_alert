@@ -19,7 +19,10 @@ export const pageMetaSchema = z
     limit: z.number().int().meta({ example: 20 }),
     count: z.number().int().meta({ example: 20 }),
     hasMore: z.boolean(),
-    nextCursor: z.string().nullable().meta({ description: 'Pass as `cursor` to get the next page' }),
+    nextCursor: z
+      .string()
+      .nullable()
+      .meta({ description: 'Pass as `cursor` to get the next page' }),
     sortBy: z.string(),
     order: z.enum(['asc', 'desc']),
     total: z.number().int().optional().meta({ description: 'Only when `withTotal=true`' }),
@@ -39,8 +42,12 @@ export const okBody = (data: unknown, meta?: unknown) => ({
   ...(meta === undefined ? {} : { meta }),
 });
 
-export const isoDate = z.string().meta({ format: 'date-time', example: '2026-12-29T10:15:00.000Z' });
-export const objectId = z.string().meta({ example: '6772a1f2c4e1b2a3d4e5f601', description: 'MongoDB ObjectId' });
+export const isoDate = z
+  .string()
+  .meta({ format: 'date-time', example: '2026-12-29T10:15:00.000Z' });
+export const objectId = z
+  .string()
+  .meta({ example: '6772a1f2c4e1b2a3d4e5f601', description: 'MongoDB ObjectId' });
 
 /** GeoJSON point as returned by the API. */
 export const geoPointSchema = z

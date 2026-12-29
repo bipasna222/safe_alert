@@ -38,7 +38,10 @@ export function createProfileService(ctx: AppContext) {
     async registerDevice(userId: Types.ObjectId, input: z.output<typeof registerDeviceBodySchema>) {
       await DeviceTokenModel.deleteMany({
         fcmToken: input.fcmToken,
-        $or: [{ user: trusted({ $ne: userId }) }, { installationId: trusted({ $ne: input.installationId }) }],
+        $or: [
+          { user: trusted({ $ne: userId }) },
+          { installationId: trusted({ $ne: input.installationId }) },
+        ],
       });
 
       const set: Record<string, unknown> = {
@@ -61,16 +64,23 @@ export function createProfileService(ctx: AppContext) {
       );
 
       // Keep the number of live devices per account bounded (oldest are retired first).
-      const live = await DeviceTokenModel.find({ user: userId, isActive: true }).sort({ lastSeenAt: -1 }).select('_id').lean();
+      const live = await DeviceTokenModel.find({ user: userId, isActive: true })
+        .sort({ lastSeenAt: -1 })
+        .select('_id')
+        .lean();
       if (live.length > MAX_ACTIVE_DEVICES) {
-        await DeviceTokenModel.updateMany({ _id: trusted({ $in: live.slice(MAX_ACTIVE_DEVICES).map((d) => d._id) }) }, { $set: { isActive: false } });
+        await DeviceTokenModel.updateMany(
+          { _id: trusted({ $in: live.slice(MAX_ACTIVE_DEVICES).map((d) => d._id) }) },
+          { $set: { isActive: false } },
+        );
       }
       return toDeviceDto(device);
     },
 
     async removeDevice(userId: Types.ObjectId, installationId: string): Promise<void> {
       const result = await DeviceTokenModel.deleteOne({ user: userId, installationId });
-      if (result.deletedCount === 0) throw new NotFoundError('Device not found', 'DEVICE_NOT_FOUND');
+      if (result.deletedCount === 0)
+        throw new NotFoundError('Device not found', 'DEVICE_NOT_FOUND');
     },
 
     async listDevices(userId: Types.ObjectId) {

@@ -71,7 +71,8 @@ export function isCommonPassword(password: string): boolean {
 
 export function passwordPolicyError(password: string, minLength: number): string | null {
   if (password.length < minLength) return `Password must be at least ${minLength} characters`;
-  if (password.length > PASSWORD_MAX_LENGTH) return `Password must be at most ${PASSWORD_MAX_LENGTH} characters`;
+  if (password.length > PASSWORD_MAX_LENGTH)
+    return `Password must be at most ${PASSWORD_MAX_LENGTH} characters`;
   if (isCommonPassword(password)) return 'Password is too common';
   if (/^(.)\1+$/.test(password)) return 'Password must not be a single repeated character';
   return null;

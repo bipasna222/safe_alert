@@ -9,7 +9,10 @@ import { PoliceOfficerModel } from './policeOfficer.model.js';
 export async function getStationScope(userId: Types.ObjectId): Promise<Types.ObjectId[]> {
   const profile = await PoliceOfficerModel.findOne({ user: userId }).select('stationIds').lean();
   if (!profile || profile.stationIds.length === 0) {
-    throw new ForbiddenError('Your account is not assigned to any police station', 'NO_STATION_SCOPE');
+    throw new ForbiddenError(
+      'Your account is not assigned to any police station',
+      'NO_STATION_SCOPE',
+    );
   }
   return profile.stationIds;
 }

@@ -38,7 +38,10 @@ export function createTimeline(ctx: AppContext) {
         ...(entry.accuracyMeters === undefined ? {} : { accuracyMeters: entry.accuracyMeters }),
       });
     } catch (error) {
-      ctx.logger.error({ err: error, subject: String(entry.subjectId) }, 'failed to write timeline entry');
+      ctx.logger.error(
+        { err: error, subject: String(entry.subjectId) },
+        'failed to write timeline entry',
+      );
     }
   };
 }

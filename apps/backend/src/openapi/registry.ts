@@ -73,9 +73,14 @@ export class RouteRegistry {
 
   add(spec: RouteSpec): void {
     const duplicate = this.routes.find(
-      (route) => route.operationId === spec.operationId || (route.method === spec.method && route.path === spec.path),
+      (route) =>
+        route.operationId === spec.operationId ||
+        (route.method === spec.method && route.path === spec.path),
     );
-    if (duplicate) throw new Error(`Duplicate route or operationId: ${spec.method} ${spec.path} / ${spec.operationId}`);
+    if (duplicate)
+      throw new Error(
+        `Duplicate route or operationId: ${spec.method} ${spec.path} / ${spec.operationId}`,
+      );
     this.routes.push(spec);
   }
 

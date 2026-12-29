@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { notifyUser } from '../../src/modules/notifications/notifications.service.js';
 import { NotificationModel } from '../../src/modules/notifications/notification.model.js';
@@ -8,8 +9,14 @@ import { useTestDatabase } from '../helpers/testDatabase.js';
 useTestDatabase();
 const h = createHarness();
 
-const notify = (user: { _id: import('mongoose').Types.ObjectId }, n: number) =>
-  notifyUser({ user: user._id, type: 'report_status', title: `Update ${n}`, body: `Body ${n}`, related: { model: 'DisasterReport', id: newId() } });
+const notify = (user: { _id: Types.ObjectId }, n: number) =>
+  notifyUser({
+    user: user._id,
+    type: 'report_status',
+    title: `Update ${n}`,
+    body: `Body ${n}`,
+    related: { model: 'DisasterReport', id: newId() },
+  });
 
 describe('notifications API', () => {
   it('lists only my notifications, newest first, with cursor pagination', async () => {
@@ -20,10 +27,18 @@ describe('notifications API', () => {
 
     const first = await h.as(me).get('/notifications?limit=2');
     expect(first.status).toBe(200);
-    expect(first.body.data.map((n: { title: string }) => n.title)).toEqual(['Update 5', 'Update 4']);
+    expect(first.body.data.map((n: { title: string }) => n.title)).toEqual([
+      'Update 5',
+      'Update 4',
+    ]);
     expect(first.body.meta).toMatchObject({ limit: 2, count: 2, hasMore: true });
-    const second = await h.as(me).get(`/notifications?limit=2&cursor=${first.body.meta.nextCursor}`);
-    expect(second.body.data.map((n: { title: string }) => n.title)).toEqual(['Update 3', 'Update 2']);
+    const second = await h
+      .as(me)
+      .get(`/notifications?limit=2&cursor=${first.body.meta.nextCursor}`);
+    expect(second.body.data.map((n: { title: string }) => n.title)).toEqual([
+      'Update 3',
+      'Update 2',
+    ]);
     expect(JSON.stringify(first.body) + JSON.stringify(second.body)).not.toContain('Update 99');
   });
 

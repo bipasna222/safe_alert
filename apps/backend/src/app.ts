@@ -52,7 +52,11 @@ export function createApplication(deps: AppDependencies): Application {
       genReqId: (req) => (req as express.Request).id,
       // Request/response bodies are never logged; only method, url, status and timing.
       serializers: {
-        req: (req: { id: string; method: string; url: string }) => ({ id: req.id, method: req.method, url: req.url }),
+        req: (req: { id: string; method: string; url: string }) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url,
+        }),
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
       },
     }),
@@ -60,14 +64,17 @@ export function createApplication(deps: AppDependencies): Application {
   app.use(
     helmet({
       // `upgrade-insecure-requests` breaks plain-HTTP local development in some browsers.
-      contentSecurityPolicy: config.isProduction ? undefined : { directives: { upgradeInsecureRequests: null } },
+      contentSecurityPolicy: config.isProduction
+        ? undefined
+        : { directives: { upgradeInsecureRequests: null } },
     }),
   );
   app.use(
     cors({
       // Mobile apps and server-to-server calls send no Origin header and are allowed; browsers
       // only get CORS headers for dashboard origins on the allow-list.
-      origin: (origin, callback) => callback(null, !origin || config.http.corsOrigins.includes(origin)),
+      origin: (origin, callback) =>
+        callback(null, !origin || config.http.corsOrigins.includes(origin)),
       methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
       maxAge: 600,
     }),
@@ -78,7 +85,9 @@ export function createApplication(deps: AppDependencies): Application {
   // which a load balancer must always be able to reach.
   const globalLimiter = createGlobalRateLimiter(config.http.rateLimit);
   const HEALTH_PATHS = new Set(['/health', '/health/ready']);
-  app.use('/api/v1', (req, res, next) => (HEALTH_PATHS.has(req.path) ? next() : globalLimiter(req, res, next)));
+  app.use('/api/v1', (req, res, next) =>
+    HEALTH_PATHS.has(req.path) ? next() : globalLimiter(req, res, next),
+  );
   app.use('/api/v1', registry.mount(ctx));
 
   if (config.docsEnabled) {
@@ -89,7 +98,7 @@ export function createApplication(deps: AppDependencies): Application {
     app.use(
       '/api/docs',
       swaggerUi.serve,
-      swaggerUi.setup(document as swaggerUi.JsonObject, {
+      swaggerUi.setup(document, {
         customSiteTitle: 'SafeAlert API',
         swaggerOptions: { persistAuthorization: true },
       }),

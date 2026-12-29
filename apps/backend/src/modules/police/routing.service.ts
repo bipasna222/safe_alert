@@ -31,7 +31,9 @@ export async function routeToStation(incident: GeoPoint): Promise<RoutingResult>
 
   const nearest = await PoliceStationModel.findOne({
     status: 'active',
-    location: trusted({ $near: { $geometry: incident, $maxDistance: MAX_FALLBACK_DISTANCE_METERS } }),
+    location: trusted({
+      $near: { $geometry: incident, $maxDistance: MAX_FALLBACK_DISTANCE_METERS },
+    }),
   })
     .select('_id')
     .lean();

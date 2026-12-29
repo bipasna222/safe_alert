@@ -45,7 +45,10 @@ export interface AuthenticateOptions {
  * Cost: two indexed primary-key reads per request. A short-lived cache can sit here later
  * (Redis, decision D1) if profiling shows it matters.
  */
-export function createAuthenticate(ctx: AppContext, options: AuthenticateOptions = {}): RequestHandler {
+export function createAuthenticate(
+  ctx: AppContext,
+  options: AuthenticateOptions = {},
+): RequestHandler {
   return async (req, _res, next) => {
     const header = req.get('authorization');
     const match = header ? /^Bearer\s+(\S+)$/i.exec(header) : null;

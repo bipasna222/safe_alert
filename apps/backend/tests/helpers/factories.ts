@@ -35,7 +35,13 @@ export const testConfig = (overrides: TestConfigOverrides = {}): AppConfig => ({
     trustProxy: false,
     bodyLimit: '100kb',
     ...overrides.http,
-    rateLimit: { windowMs: 60_000, max: 100_000, authMax: 100_000, reportMax: 100_000, ...overrides.rateLimit },
+    rateLimit: {
+      windowMs: 60_000,
+      max: 100_000,
+      authMax: 100_000,
+      reportMax: 100_000,
+      ...overrides.rateLimit,
+    },
   },
   auth: {
     jwtSecret: TEST_JWT_SECRET,

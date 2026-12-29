@@ -9,7 +9,11 @@ import { toOwnProfile } from '../users/user.dto.js';
 import type { UserRole } from '../users/user.constants.js';
 import { UserModel, type UserDocument } from '../users/user.model.js';
 import { MAX_RESET_ATTEMPTS, PasswordResetModel } from './passwordReset.model.js';
-import { STAFF_PASSWORD_MIN_LENGTH, CITIZEN_PASSWORD_MIN_LENGTH, passwordPolicyError } from './password.service.js';
+import {
+  STAFF_PASSWORD_MIN_LENGTH,
+  CITIZEN_PASSWORD_MIN_LENGTH,
+  passwordPolicyError,
+} from './password.service.js';
 import { SessionModel, type SessionRevokeReason } from './session.model.js';
 
 /**
@@ -39,7 +43,8 @@ export interface AuthResult {
   tokens: TokenPair;
 }
 
-const invalidCredentials = () => new AuthenticationError('Invalid credentials', 'AUTH_INVALID_CREDENTIALS');
+const invalidCredentials = () =>
+  new AuthenticationError('Invalid credentials', 'AUTH_INVALID_CREDENTIALS');
 
 export const isStaffRole = (role: UserRole): boolean => role !== 'citizen';
 
@@ -47,7 +52,9 @@ export function createAuthService(ctx: AppContext) {
   const { tokens, passwords } = ctx;
 
   const refreshTtlSeconds = (role: UserRole) =>
-    role === 'citizen' ? ctx.config.auth.refreshTtlCitizenSeconds : ctx.config.auth.refreshTtlStaffSeconds;
+    role === 'citizen'
+      ? ctx.config.auth.refreshTtlCitizenSeconds
+      : ctx.config.auth.refreshTtlStaffSeconds;
 
   async function issueSession(user: UserDocument, meta: ClientMeta): Promise<TokenPair> {
     const refresh = tokens.generateRefreshToken();
@@ -58,8 +65,16 @@ export function createAuthService(ctx: AppContext) {
       ...(meta.ip ? { ip: meta.ip } : {}),
       ...(meta.userAgent ? { userAgent: meta.userAgent.slice(0, 300) } : {}),
     });
-    const access = tokens.signAccessToken({ userId: String(user._id), sessionId: String(session._id) });
-    return { accessToken: access.token, refreshToken: refresh.token, tokenType: 'Bearer', expiresIn: access.expiresInSeconds };
+    const access = tokens.signAccessToken({
+      userId: String(user._id),
+      sessionId: String(session._id),
+    });
+    return {
+      accessToken: access.token,
+      refreshToken: refresh.token,
+      tokenType: 'Bearer',
+      expiresIn: access.expiresInSeconds,
+    };
   }
 
   /** Revokes live sessions of a user (optionally keeping one). Returns how many were revoked. */
@@ -80,7 +95,10 @@ export function createAuthService(ctx: AppContext) {
   }
 
   async function deactivateDevices(userId: Types.ObjectId | string): Promise<void> {
-    await DeviceTokenModel.updateMany({ user: userId, isActive: true }, { $set: { isActive: false } });
+    await DeviceTokenModel.updateMany(
+      { user: userId, isActive: true },
+      { $set: { isActive: false } },
+    );
   }
 
   async function recordFailedLogin(user: UserDocument): Promise<void> {
@@ -92,7 +110,12 @@ export function createAuthService(ctx: AppContext) {
     if (updated && updated.failedLoginCount >= MAX_FAILED_LOGINS) {
       await UserModel.updateOne(
         { _id: user._id },
-        { $set: { failedLoginCount: 0, lockedUntil: new Date(ctx.now().getTime() + LOCKOUT_MINUTES * 60_000) } },
+        {
+          $set: {
+            failedLoginCount: 0,
+            lockedUntil: new Date(ctx.now().getTime() + LOCKOUT_MINUTES * 60_000),
+          },
+        },
       );
     }
   }
@@ -137,11 +160,22 @@ export function createAuthService(ctx: AppContext) {
 
     /** Public registration. Can ONLY create a citizen: the role is not an input. */
     async registerCitizen(
-      input: { phone: string; password: string; displayName: string; email?: string | undefined; language?: 'ne' | 'en' | undefined; homeArea?: { districtCode?: string | undefined; municipalityCode?: string | undefined } | undefined },
+      input: {
+        phone: string;
+        password: string;
+        displayName: string;
+        email?: string | undefined;
+        language?: 'ne' | 'en' | undefined;
+        homeArea?:
+          { districtCode?: string | undefined; municipalityCode?: string | undefined } | undefined;
+      },
       meta: ClientMeta,
     ): Promise<AuthResult> {
       const problem = passwordPolicyError(input.password, CITIZEN_PASSWORD_MIN_LENGTH);
-      if (problem) throw new ValidationError(problem, [{ location: 'body', path: 'password', message: problem, code: 'weak_password' }]);
+      if (problem)
+        throw new ValidationError(problem, [
+          { location: 'body', path: 'password', message: problem, code: 'weak_password' },
+        ]);
 
       const user = await UserModel.create({
         role: 'citizen',
@@ -156,18 +190,30 @@ export function createAuthService(ctx: AppContext) {
       return { user: toOwnProfile(user), tokens: await issueSession(user, meta) };
     },
 
-    async loginCitizen(input: { identifier: string; password: string }, meta: ClientMeta): Promise<AuthResult> {
-      const user = await verifyCredentials(identifierFilter(input.identifier), input.password, (role) => role === 'citizen');
+    async loginCitizen(
+      input: { identifier: string; password: string },
+      meta: ClientMeta,
+    ): Promise<AuthResult> {
+      const user = await verifyCredentials(
+        identifierFilter(input.identifier),
+        input.password,
+        (role) => role === 'citizen',
+      );
       return { user: toOwnProfile(user), tokens: await issueSession(user, meta) };
     },
 
-    async loginStaff(input: { email: string; password: string }, meta: ClientMeta): Promise<AuthResult> {
+    async loginStaff(
+      input: { email: string; password: string },
+      meta: ClientMeta,
+    ): Promise<AuthResult> {
       const auditFailure = async (): Promise<void> => {
         const known = await UserModel.findOne({ email: input.email }).select('role').lean();
         await recordAudit({
           action: 'auth.staff_login',
           outcome: 'failure',
-          ...(known && isStaffRole(known.role) ? { actor: { id: known._id, role: known.role } } : {}),
+          ...(known && isStaffRole(known.role)
+            ? { actor: { id: known._id, role: known.role } }
+            : {}),
           summary: 'Staff login failed',
           request: auditRequest(meta),
         });
@@ -201,7 +247,10 @@ export function createAuthService(ctx: AppContext) {
       if (!session) {
         const replayed = await SessionModel.findOne({ previousTokenHash: hash });
         if (replayed && !replayed.revokedAt) {
-          await SessionModel.updateOne({ _id: replayed._id, revokedAt: null }, { $set: { revokedAt: ctx.now(), revokedReason: 'refresh_reuse' } });
+          await SessionModel.updateOne(
+            { _id: replayed._id, revokedAt: null },
+            { $set: { revokedAt: ctx.now(), revokedReason: 'refresh_reuse' } },
+          );
           const owner = await UserModel.findById(replayed.user).select('role').lean();
           await recordAudit({
             action: 'auth.refresh_reuse',
@@ -214,12 +263,17 @@ export function createAuthService(ctx: AppContext) {
         }
         throw new AuthenticationError('Invalid refresh token', 'AUTH_REFRESH_INVALID');
       }
-      if (session.revokedAt) throw new AuthenticationError('Session revoked', 'AUTH_SESSION_REVOKED');
-      if (session.expiresAt <= ctx.now()) throw new AuthenticationError('Refresh token expired', 'AUTH_REFRESH_INVALID');
+      if (session.revokedAt)
+        throw new AuthenticationError('Session revoked', 'AUTH_SESSION_REVOKED');
+      if (session.expiresAt <= ctx.now())
+        throw new AuthenticationError('Refresh token expired', 'AUTH_REFRESH_INVALID');
 
       const user = await UserModel.findById(session.user);
       if (!user || user.status !== 'active') {
-        await SessionModel.updateOne({ _id: session._id }, { $set: { revokedAt: ctx.now(), revokedReason: 'account_disabled' } });
+        await SessionModel.updateOne(
+          { _id: session._id },
+          { $set: { revokedAt: ctx.now(), revokedReason: 'account_disabled' } },
+        );
         throw new AuthenticationError('Session revoked', 'AUTH_SESSION_REVOKED');
       }
 
@@ -242,15 +296,29 @@ export function createAuthService(ctx: AppContext) {
       );
       if (!rotated) throw new AuthenticationError('Invalid refresh token', 'AUTH_REFRESH_INVALID');
 
-      const access = tokens.signAccessToken({ userId: String(user._id), sessionId: String(session._id) });
-      return { accessToken: access.token, refreshToken: next.token, tokenType: 'Bearer', expiresIn: access.expiresInSeconds };
+      const access = tokens.signAccessToken({
+        userId: String(user._id),
+        sessionId: String(session._id),
+      });
+      return {
+        accessToken: access.token,
+        refreshToken: next.token,
+        tokenType: 'Bearer',
+        expiresIn: access.expiresInSeconds,
+      };
     },
 
     /** Ends the current login. The access token stops working at once (session check). */
     async logout(auth: AuthContext, installationId?: string): Promise<void> {
-      await SessionModel.updateOne({ _id: auth.sessionId, revokedAt: null }, { $set: { revokedAt: ctx.now(), revokedReason: 'logout' } });
+      await SessionModel.updateOne(
+        { _id: auth.sessionId, revokedAt: null },
+        { $set: { revokedAt: ctx.now(), revokedReason: 'logout' } },
+      );
       if (installationId) {
-        await DeviceTokenModel.updateOne({ user: auth.userId, installationId }, { $set: { isActive: false } });
+        await DeviceTokenModel.updateOne(
+          { user: auth.userId, installationId },
+          { $set: { isActive: false } },
+        );
       }
     },
 
@@ -266,11 +334,16 @@ export function createAuthService(ctx: AppContext) {
      */
     async requestPasswordReset(input: { identifier: string }): Promise<void> {
       const where = identifierFilter(input.identifier);
-      const user = await UserModel.findOne({ ...where, role: 'citizen', status: 'active' }).select('_id phone email');
+      const user = await UserModel.findOne({ ...where, role: 'citizen', status: 'active' }).select(
+        '_id phone email',
+      );
       if (!user) return;
 
       const code = tokens.generateNumericCode();
-      await PasswordResetModel.updateMany({ user: user._id, usedAt: null }, { $set: { usedAt: ctx.now() } }); // only the newest code is valid
+      await PasswordResetModel.updateMany(
+        { user: user._id, usedAt: null },
+        { $set: { usedAt: ctx.now() } },
+      ); // only the newest code is valid
       await PasswordResetModel.create({
         user: user._id,
         codeHmac: tokens.hmacCode(String(user._id), code),
@@ -290,15 +363,39 @@ export function createAuthService(ctx: AppContext) {
       }
     },
 
-    async resetPassword(input: { identifier: string; code: string; newPassword: string }, meta: ClientMeta): Promise<void> {
-      const invalidCode = () => new ValidationError('The code is invalid or has expired', [{ location: 'body', path: 'code', message: 'Invalid or expired code', code: 'RESET_CODE_INVALID' }]);
+    async resetPassword(
+      input: { identifier: string; code: string; newPassword: string },
+      meta: ClientMeta,
+    ): Promise<void> {
+      const invalidCode = () =>
+        new ValidationError('The code is invalid or has expired', [
+          {
+            location: 'body',
+            path: 'code',
+            message: 'Invalid or expired code',
+            code: 'RESET_CODE_INVALID',
+          },
+        ]);
       const problem = passwordPolicyError(input.newPassword, CITIZEN_PASSWORD_MIN_LENGTH);
-      if (problem) throw new ValidationError(problem, [{ location: 'body', path: 'newPassword', message: problem, code: 'weak_password' }]);
+      if (problem)
+        throw new ValidationError(problem, [
+          { location: 'body', path: 'newPassword', message: problem, code: 'weak_password' },
+        ]);
 
-      const user = await UserModel.findOne({ ...identifierFilter(input.identifier), role: 'citizen', status: 'active' }).select('_id');
+      const user = await UserModel.findOne({
+        ...identifierFilter(input.identifier),
+        role: 'citizen',
+        status: 'active',
+      }).select('_id');
       if (!user) throw invalidCode();
 
-      const pending = await PasswordResetModel.findOne({ user: user._id, usedAt: null, expiresAt: trusted({ $gt: ctx.now() }) }).sort({ createdAt: -1 }).select('_id');
+      const pending = await PasswordResetModel.findOne({
+        user: user._id,
+        usedAt: null,
+        expiresAt: trusted({ $gt: ctx.now() }),
+      })
+        .sort({ createdAt: -1 })
+        .select('_id');
       if (!pending) throw invalidCode();
 
       // Count the attempt BEFORE comparing, atomically, so parallel guesses cannot exceed the cap.
@@ -307,15 +404,26 @@ export function createAuthService(ctx: AppContext) {
         { $inc: { attempts: 1 } },
         { returnDocument: 'after' },
       ).select('+codeHmac');
-      if (!attempt || !tokens.codesMatch(attempt.codeHmac, String(user._id), input.code)) throw invalidCode();
+      if (!attempt || !tokens.codesMatch(attempt.codeHmac, String(user._id), input.code))
+        throw invalidCode();
 
       // Single use: only one concurrent request can flip usedAt.
-      const consumed = await PasswordResetModel.updateOne({ _id: attempt._id, usedAt: null }, { $set: { usedAt: ctx.now() } });
+      const consumed = await PasswordResetModel.updateOne(
+        { _id: attempt._id, usedAt: null },
+        { $set: { usedAt: ctx.now() } },
+      );
       if (consumed.modifiedCount !== 1) throw invalidCode();
 
       await UserModel.updateOne(
         { _id: user._id },
-        { $set: { passwordHash: await passwords.hash(input.newPassword), passwordChangedAt: ctx.now(), failedLoginCount: 0 }, $unset: { lockedUntil: 1 } },
+        {
+          $set: {
+            passwordHash: await passwords.hash(input.newPassword),
+            passwordChangedAt: ctx.now(),
+            failedLoginCount: 0,
+          },
+          $unset: { lockedUntil: 1 },
+        },
       );
       await revokeSessions(user._id, 'password_reset');
       await deactivateDevices(user._id);
@@ -328,18 +436,44 @@ export function createAuthService(ctx: AppContext) {
     },
 
     /** Change own password (also completes a forced first-login change). Other sessions end. */
-    async changePassword(auth: AuthContext, input: { currentPassword: string; newPassword: string }, meta: ClientMeta): Promise<void> {
+    async changePassword(
+      auth: AuthContext,
+      input: { currentPassword: string; newPassword: string },
+      meta: ClientMeta,
+    ): Promise<void> {
       const user = await UserModel.findById(auth.userId).select('+passwordHash role');
       if (!user || !(await passwords.verify(input.currentPassword, user.passwordHash))) {
-        throw new ValidationError('Current password is incorrect', [{ location: 'body', path: 'currentPassword', message: 'Incorrect password', code: 'CURRENT_PASSWORD_INCORRECT' }]);
+        throw new ValidationError('Current password is incorrect', [
+          {
+            location: 'body',
+            path: 'currentPassword',
+            message: 'Incorrect password',
+            code: 'CURRENT_PASSWORD_INCORRECT',
+          },
+        ]);
       }
-      const minimum = isStaffRole(user.role) ? STAFF_PASSWORD_MIN_LENGTH : CITIZEN_PASSWORD_MIN_LENGTH;
-      const problem = passwordPolicyError(input.newPassword, minimum) ?? (input.newPassword === input.currentPassword ? 'New password must differ from the current one' : null);
-      if (problem) throw new ValidationError(problem, [{ location: 'body', path: 'newPassword', message: problem, code: 'weak_password' }]);
+      const minimum = isStaffRole(user.role)
+        ? STAFF_PASSWORD_MIN_LENGTH
+        : CITIZEN_PASSWORD_MIN_LENGTH;
+      const problem =
+        passwordPolicyError(input.newPassword, minimum) ??
+        (input.newPassword === input.currentPassword
+          ? 'New password must differ from the current one'
+          : null);
+      if (problem)
+        throw new ValidationError(problem, [
+          { location: 'body', path: 'newPassword', message: problem, code: 'weak_password' },
+        ]);
 
       await UserModel.updateOne(
         { _id: user._id },
-        { $set: { passwordHash: await passwords.hash(input.newPassword), passwordChangedAt: ctx.now(), mustChangePassword: false } },
+        {
+          $set: {
+            passwordHash: await passwords.hash(input.newPassword),
+            passwordChangedAt: ctx.now(),
+            mustChangePassword: false,
+          },
+        },
       );
       await revokeSessions(user._id, 'password_change', auth.sessionId);
       await recordAudit({

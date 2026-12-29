@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { isoDate, objectId } from '../../openapi/schemas.js';
-import { NOTIFICATION_AUDIENCES, NOTIFICATION_PRIORITIES, NOTIFICATION_TYPES, RELATED_MODELS } from './notification.model.js';
+import {
+  NOTIFICATION_AUDIENCES,
+  NOTIFICATION_PRIORITIES,
+  NOTIFICATION_TYPES,
+  RELATED_MODELS,
+} from './notification.model.js';
 
 export const notificationSchema = z
   .object({

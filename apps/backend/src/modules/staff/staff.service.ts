@@ -2,7 +2,12 @@ import { trusted, type QueryFilter, type Types } from 'mongoose';
 import type { z } from 'zod';
 import type { AppContext } from '../../context.js';
 import type { AuthContext } from '../../middleware/authenticate.js';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../errors/AppError.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../errors/AppError.js';
 import { paginate } from '../../utils/pagination.js';
 import { auditRequest, recordAudit } from '../audit/audit.service.js';
 import { createAuthService } from '../auth/auth.service.js';
@@ -14,11 +19,18 @@ import { getStationScope, includesId } from '../police/scope.js';
 import { canProvisionRole, provisionableRoles } from '../users/roles.js';
 import { UserModel, type IUser } from '../users/user.model.js';
 import type { staffSchema } from './staff.dto.js';
-import type { createStaffBodySchema, listStaffQuerySchema, staffStatusBodySchema } from './staff.validation.js';
+import type {
+  createStaffBodySchema,
+  listStaffQuerySchema,
+  staffStatusBodySchema,
+} from './staff.validation.js';
 
 type Meta = { ip?: string; userAgent?: string; requestId?: string };
 type StaffDto = z.output<typeof staffSchema>;
-type UserRow = Pick<IUser, 'role' | 'displayName' | 'email' | 'status' | 'mustChangePassword' | 'lastLoginAt' | 'createdAt'> & { _id: Types.ObjectId };
+type UserRow = Pick<
+  IUser,
+  'role' | 'displayName' | 'email' | 'status' | 'mustChangePassword' | 'lastLoginAt' | 'createdAt'
+> & { _id: Types.ObjectId };
 
 /**
  * Staff account management.
@@ -50,24 +62,43 @@ export function createStaffService(ctx: AppContext) {
         ...(row.lastLoginAt ? { lastLoginAt: row.lastLoginAt.toISOString() } : {}),
         createdAt: row.createdAt.toISOString(),
         ...(authority
-          ? { authority: { authorityName: authority.authorityName, level: authority.level, designation: authority.designation, ...(authority.employeeId ? { employeeId: authority.employeeId } : {}), districtCodes: authority.districtCodes } }
+          ? {
+              authority: {
+                authorityName: authority.authorityName,
+                level: authority.level,
+                designation: authority.designation,
+                ...(authority.employeeId ? { employeeId: authority.employeeId } : {}),
+                districtCodes: authority.districtCodes,
+              },
+            }
           : {}),
         ...(officer
-          ? { police: { stationIds: officer.stationIds.map(String), badgeNumber: officer.badgeNumber, ...(officer.rank ? { rank: officer.rank } : {}), dutyStatus: officer.dutyStatus } }
+          ? {
+              police: {
+                stationIds: officer.stationIds.map(String),
+                badgeNumber: officer.badgeNumber,
+                ...(officer.rank ? { rank: officer.rank } : {}),
+                dutyStatus: officer.dutyStatus,
+              },
+            }
           : {}),
-      } as StaffDto;
+      };
     });
   }
 
   /** Loads a staff user the actor is allowed to manage, or throws 404. */
   async function loadManageable(auth: AuthContext, id: string): Promise<UserRow> {
-    const target = await UserModel.findById(id).select('role displayName email status mustChangePassword lastLoginAt createdAt').lean();
+    const target = await UserModel.findById(id)
+      .select('role displayName email status mustChangePassword lastLoginAt createdAt')
+      .lean();
     const notFound = () => new NotFoundError('Staff account not found', 'STAFF_NOT_FOUND');
     if (!target || String(target._id) === String(auth.userId)) throw notFound(); // nobody manages themselves here
     if (!canProvisionRole(auth.role, target.role)) throw notFound();
     if (auth.role === 'police_admin') {
       const scope = await getStationScope(auth.userId);
-      const profile = await PoliceOfficerModel.findOne({ user: target._id }).select('stationIds').lean();
+      const profile = await PoliceOfficerModel.findOne({ user: target._id })
+        .select('stationIds')
+        .lean();
       if (!profile || !profile.stationIds.some((s) => includesId(scope, s))) throw notFound();
     }
     return target;
@@ -76,22 +107,45 @@ export function createStaffService(ctx: AppContext) {
   return {
     async create(auth: AuthContext, input: z.output<typeof createStaffBodySchema>, meta: Meta) {
       if (!canProvisionRole(auth.role, input.role)) {
-        throw new ForbiddenError(`Your role may not create ${input.role} accounts`, 'ROLE_NOT_PROVISIONABLE');
+        throw new ForbiddenError(
+          `Your role may not create ${input.role} accounts`,
+          'ROLE_NOT_PROVISIONABLE',
+        );
       }
 
       if (input.police) {
         const stationIds = input.police.stationIds;
         if (new Set(stationIds).size !== stationIds.length) {
-          throw new ValidationError('stationIds must not contain duplicates', [{ location: 'body', path: 'police.stationIds', message: 'duplicate ids', code: 'custom' }]);
+          throw new ValidationError('stationIds must not contain duplicates', [
+            {
+              location: 'body',
+              path: 'police.stationIds',
+              message: 'duplicate ids',
+              code: 'custom',
+            },
+          ]);
         }
-        const existing = await PoliceStationModel.countDocuments({ _id: trusted({ $in: stationIds }), status: 'active' });
+        const existing = await PoliceStationModel.countDocuments({
+          _id: trusted({ $in: stationIds }),
+          status: 'active',
+        });
         if (existing !== stationIds.length) {
-          throw new ValidationError('One or more stations do not exist or are inactive', [{ location: 'body', path: 'police.stationIds', message: 'unknown station', code: 'STATION_NOT_FOUND' }]);
+          throw new ValidationError('One or more stations do not exist or are inactive', [
+            {
+              location: 'body',
+              path: 'police.stationIds',
+              message: 'unknown station',
+              code: 'STATION_NOT_FOUND',
+            },
+          ]);
         }
         if (auth.role === 'police_admin') {
           const scope = await getStationScope(auth.userId);
           if (!stationIds.every((id) => includesId(scope, id))) {
-            throw new ForbiddenError('You can only assign staff to your own stations', 'STATION_OUT_OF_SCOPE');
+            throw new ForbiddenError(
+              'You can only assign staff to your own stations',
+              'STATION_OUT_OF_SCOPE',
+            );
           }
         }
       }
@@ -109,9 +163,15 @@ export function createStaffService(ctx: AppContext) {
       });
 
       try {
-        if (input.authority) await GovernmentAuthorityModel.create({ user: user._id, ...input.authority });
+        if (input.authority)
+          await GovernmentAuthorityModel.create({ user: user._id, ...input.authority });
         if (input.police) {
-          await PoliceOfficerModel.create({ user: user._id, stationIds: input.police.stationIds, badgeNumber: input.police.badgeNumber, ...(input.police.rank ? { rank: input.police.rank } : {}) });
+          await PoliceOfficerModel.create({
+            user: user._id,
+            stationIds: input.police.stationIds,
+            badgeNumber: input.police.badgeNumber,
+            ...(input.police.rank ? { rank: input.police.rank } : {}),
+          });
         }
       } catch (error) {
         // No multi-document transaction on a standalone MongoDB: undo the half-created account.
@@ -126,31 +186,53 @@ export function createStaffService(ctx: AppContext) {
         summary: `Created ${input.role} account`,
         request: auditRequest(meta),
       });
-      const [staff] = await toDtos([user.toObject() as unknown as UserRow]);
+      const [staff] = await toDtos([user.toObject()]);
       return { staff: staff as StaffDto, temporaryPassword };
     },
 
     async list(auth: AuthContext, query: z.output<typeof listStaffQuerySchema>) {
       // A caller manages exactly the roles they are allowed to provision (separation of duties).
-      const visibleRoles = provisionableRoles(auth.role).filter((role) => !query.role || role === query.role);
+      const visibleRoles = provisionableRoles(auth.role).filter(
+        (role) => !query.role || role === query.role,
+      );
       const filter: QueryFilter<IUser> = { role: trusted({ $in: visibleRoles }) };
       if (auth.role === 'police_admin') {
         const scope = await getStationScope(auth.userId);
-        const colleagues = await PoliceOfficerModel.find({ stationIds: trusted({ $in: scope }) }).select('user').lean();
+        const colleagues = await PoliceOfficerModel.find({ stationIds: trusted({ $in: scope }) })
+          .select('user')
+          .lean();
         filter._id = trusted({ $in: colleagues.map((c) => c.user) });
       }
       if (query.status) filter.status = query.status;
 
-      const page = await paginate(UserModel, filter, query, { select: { role: 1, displayName: 1, email: 1, status: 1, mustChangePassword: 1, lastLoginAt: 1, createdAt: 1 } });
-      return { items: await toDtos(page.items as unknown as UserRow[]), meta: page.meta };
+      const page = await paginate(UserModel, filter, query, {
+        select: {
+          role: 1,
+          displayName: 1,
+          email: 1,
+          status: 1,
+          mustChangePassword: 1,
+          lastLoginAt: 1,
+          createdAt: 1,
+        },
+      });
+      return { items: await toDtos(page.items), meta: page.meta };
     },
 
-    async setStatus(auth: AuthContext, id: string, input: z.output<typeof staffStatusBodySchema>, meta: Meta) {
+    async setStatus(
+      auth: AuthContext,
+      id: string,
+      input: z.output<typeof staffStatusBodySchema>,
+      meta: Meta,
+    ) {
       const target = await loadManageable(auth, id);
       if (target.status === input.status) {
         throw new ConflictError(`The account is already ${input.status}`, 'NO_CHANGE');
       }
-      await UserModel.updateOne({ _id: target._id }, { $set: { status: input.status, statusReason: input.reason } });
+      await UserModel.updateOne(
+        { _id: target._id },
+        { $set: { status: input.status, statusReason: input.reason } },
+      );
       if (input.status === 'disabled') {
         // Takes effect immediately: every live session and device of that person ends.
         await authService.revokeSessions(target._id, 'account_disabled');
@@ -172,7 +254,15 @@ export function createStaffService(ctx: AppContext) {
       const temporaryPassword = generateTemporaryPassword();
       await UserModel.updateOne(
         { _id: target._id },
-        { $set: { passwordHash: await ctx.passwords.hash(temporaryPassword), mustChangePassword: true, passwordChangedAt: ctx.now(), failedLoginCount: 0 }, $unset: { lockedUntil: 1 } },
+        {
+          $set: {
+            passwordHash: await ctx.passwords.hash(temporaryPassword),
+            mustChangePassword: true,
+            passwordChangedAt: ctx.now(),
+            failedLoginCount: 0,
+          },
+          $unset: { lockedUntil: 1 },
+        },
       );
       await authService.revokeSessions(target._id, 'admin_reset');
       await authService.deactivateDevices(target._id);

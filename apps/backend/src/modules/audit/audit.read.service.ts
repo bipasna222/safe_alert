@@ -28,17 +28,26 @@ function scopeFor(role: UserRole): QueryFilter<IAuditLog> {
 }
 
 export const auditReadService = {
-  async list(auth: AuthContext, query: z.output<typeof listAuditQuerySchema>, meta: { ip?: string; userAgent?: string; requestId?: string }) {
+  async list(
+    auth: AuthContext,
+    query: z.output<typeof listAuditQuerySchema>,
+    meta: { ip?: string; userAgent?: string; requestId?: string },
+  ) {
     const filter: QueryFilter<IAuditLog> = { $and: [scopeFor(auth.role)] };
     if (query.action) {
-      filter.action = query.action.includes('.') ? query.action : trusted({ $regex: `^${query.action}\\.` });
+      filter.action = query.action.includes('.')
+        ? query.action
+        : trusted({ $regex: `^${query.action}\\.` });
     }
     if (query.actorId) filter.actor = query.actorId;
     if (query.targetType) filter.targetType = query.targetType;
     if (query.targetId) filter.targetId = query.targetId;
     if (query.outcome) filter.outcome = query.outcome;
     if (query.from || query.to) {
-      filter.createdAt = trusted({ ...(query.from ? { $gte: query.from } : {}), ...(query.to ? { $lt: query.to } : {}) });
+      filter.createdAt = trusted({
+        ...(query.from ? { $gte: query.from } : {}),
+        ...(query.to ? { $lt: query.to } : {}),
+      });
     }
 
     const page = await paginate(AuditLogModel, filter, query);

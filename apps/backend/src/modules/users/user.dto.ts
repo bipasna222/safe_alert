@@ -13,9 +13,14 @@ export const ownProfileSchema = z
     phone: z.string().optional().meta({ example: '+9779841234567' }),
     email: z.string().optional().meta({ example: 'sita@example.np' }),
     phoneVerified: z.boolean(),
-    pseudonym: z.string().optional().meta({ description: 'The anonymous handle staff see instead of your identity', example: 'Citizen-9F3A1C0B27' }),
+    pseudonym: z.string().optional().meta({
+      description: 'The anonymous handle staff see instead of your identity',
+      example: 'Citizen-9F3A1C0B27',
+    }),
     language: z.enum(LANGUAGES),
-    homeArea: z.object({ districtCode: z.string().optional(), municipalityCode: z.string().optional() }).optional(),
+    homeArea: z
+      .object({ districtCode: z.string().optional(), municipalityCode: z.string().optional() })
+      .optional(),
     mustChangePassword: z.boolean(),
     createdAt: isoDate,
   })
@@ -23,11 +28,21 @@ export const ownProfileSchema = z
 
 type ProfileSource = Pick<
   IUser,
-  'role' | 'displayName' | 'phone' | 'email' | 'pseudonym' | 'language' | 'homeArea' | 'mustChangePassword' | 'createdAt' | 'phoneVerifiedAt'
+  | 'role'
+  | 'displayName'
+  | 'phone'
+  | 'email'
+  | 'pseudonym'
+  | 'language'
+  | 'homeArea'
+  | 'mustChangePassword'
+  | 'createdAt'
+  | 'phoneVerifiedAt'
 > & { _id: Types.ObjectId };
 
 export function toOwnProfile(user: ProfileSource): z.output<typeof ownProfileSchema> {
-  const homeArea = user.homeArea?.districtCode || user.homeArea?.municipalityCode ? user.homeArea : undefined;
+  const homeArea =
+    user.homeArea?.districtCode || user.homeArea?.municipalityCode ? user.homeArea : undefined;
   return {
     id: String(user._id),
     role: user.role,

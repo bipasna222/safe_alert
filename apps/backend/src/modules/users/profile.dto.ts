@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { isoDate } from '../../openapi/schemas.js';
-import { DEVICE_PLATFORMS, LOCATION_PERMISSIONS, NOTIFICATION_PERMISSIONS, type IDeviceToken } from '../notifications/deviceToken.model.js';
+import {
+  DEVICE_PLATFORMS,
+  LOCATION_PERMISSIONS,
+  NOTIFICATION_PERMISSIONS,
+  type IDeviceToken,
+} from '../notifications/deviceToken.model.js';
 
 export const deviceSchema = z
   .object({
@@ -32,7 +37,9 @@ export function toDeviceDto(device: IDeviceToken): z.output<typeof deviceSchema>
       notifications: device.permissions.notifications,
       criticalAlerts: device.permissions.criticalAlerts,
       location: device.permissions.location,
-      ...(device.permissions.batteryOptimized === undefined ? {} : { batteryOptimized: device.permissions.batteryOptimized }),
+      ...(device.permissions.batteryOptimized === undefined
+        ? {}
+        : { batteryOptimized: device.permissions.batteryOptimized }),
     },
     isActive: device.isActive,
     lastSeenAt: device.lastSeenAt.toISOString(),

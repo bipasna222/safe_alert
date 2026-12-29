@@ -10,7 +10,12 @@ import {
   CITIZEN_DISASTER_STATUS,
   CITIZEN_DISASTER_STATUSES,
 } from './citizenVocabulary.js';
-import { DISASTER_CATEGORIES, LOCATION_SOURCES, SELF_SEVERITIES, type IDisasterReport } from './disasterReport.model.js';
+import {
+  DISASTER_CATEGORIES,
+  LOCATION_SOURCES,
+  SELF_SEVERITIES,
+  type IDisasterReport,
+} from './disasterReport.model.js';
 import type { Types } from 'mongoose';
 
 /**
@@ -21,7 +26,10 @@ import type { Types } from 'mongoose';
 
 export const citizenTimelineEntrySchema = z.object({
   id: objectId,
-  status: z.string().optional().meta({ description: 'Citizen-facing status this entry moved the report to' }),
+  status: z
+    .string()
+    .optional()
+    .meta({ description: 'Citizen-facing status this entry moved the report to' }),
   message: z.string().meta({ example: 'A responder has been assigned.' }),
   createdAt: isoDate,
 });
@@ -29,14 +37,19 @@ export const citizenTimelineEntrySchema = z.object({
 const common = {
   id: objectId,
   description: z.string(),
-  incidentLocation: geoPointSchema.meta({ description: 'The point you reported; not an affected area' }),
+  incidentLocation: geoPointSchema.meta({
+    description: 'The point you reported; not an affected area',
+  }),
   accuracyMeters: z.number().optional(),
   locationSource: z.enum(LOCATION_SOURCES),
   address: z.string().optional(),
   media: z.array(mediaItemSchema),
   createdAt: isoDate,
   updatedAt: isoDate,
-  timeline: z.array(citizenTimelineEntrySchema).optional().meta({ description: 'Only on the detail endpoint' }),
+  timeline: z
+    .array(citizenTimelineEntrySchema)
+    .optional()
+    .meta({ description: 'Only on the detail endpoint' }),
 };
 
 export const citizenDisasterReportSchema = z
@@ -47,7 +60,9 @@ export const citizenDisasterReportSchema = z
     selfSeverity: z.enum(SELF_SEVERITIES).optional(),
     status: z.enum(CITIZEN_DISASTER_STATUSES),
     canCancel: z.boolean(),
-    canRespond: z.boolean().meta({ description: 'True while officials are waiting for more information from you' }),
+    canRespond: z
+      .boolean()
+      .meta({ description: 'True while officials are waiting for more information from you' }),
   })
   .meta({ id: 'MyDisasterReport' });
 
@@ -72,7 +87,12 @@ export function toCitizenTimeline(
     .filter((row) => row.note)
     .map((row) => {
       const status = row.toStatus ? mapStatus(row.toStatus) : undefined;
-      return { id: String(row._id), ...(status ? { status } : {}), message: row.note as string, createdAt: row.createdAt.toISOString() };
+      return {
+        id: String(row._id),
+        ...(status ? { status } : {}),
+        message: row.note as string,
+        createdAt: row.createdAt.toISOString(),
+      };
     });
 }
 
@@ -95,7 +115,14 @@ const sharedFields = (doc: Shared, timeline?: z.output<typeof citizenTimelineEnt
   ...(doc.accuracyMeters === undefined ? {} : { accuracyMeters: doc.accuracyMeters }),
   locationSource: doc.locationSource,
   ...(doc.address ? { address: doc.address } : {}),
-  media: doc.media.map((m) => ({ kind: m.kind, publicId: m.publicId, secureUrl: m.secureUrl, ...(m.format ? { format: m.format } : {}), ...(m.bytes ? { bytes: m.bytes } : {}), ...(m.durationSeconds === undefined ? {} : { durationSeconds: m.durationSeconds }) })),
+  media: doc.media.map((m) => ({
+    kind: m.kind,
+    publicId: m.publicId,
+    secureUrl: m.secureUrl,
+    ...(m.format ? { format: m.format } : {}),
+    ...(m.bytes ? { bytes: m.bytes } : {}),
+    ...(m.durationSeconds === undefined ? {} : { durationSeconds: m.durationSeconds }),
+  })),
   createdAt: doc.createdAt.toISOString(),
   updatedAt: doc.updatedAt.toISOString(),
   ...(timeline ? { timeline } : {}),

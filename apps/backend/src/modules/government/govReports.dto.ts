@@ -2,7 +2,13 @@ import { z } from 'zod';
 import { geoPointSchema, isoDate, mediaItemSchema, objectId } from '../../openapi/schemas.js';
 import type { ICaseUpdate } from '../police/caseUpdate.model.js';
 import { CASE_UPDATE_TYPES, UPDATE_VISIBILITIES } from '../police/caseUpdate.model.js';
-import { DISASTER_CATEGORIES, DISASTER_REPORT_STATUSES, LOCATION_SOURCES, SELF_SEVERITIES, type IDisasterReport } from '../reports/disasterReport.model.js';
+import {
+  DISASTER_CATEGORIES,
+  DISASTER_REPORT_STATUSES,
+  LOCATION_SOURCES,
+  SELF_SEVERITIES,
+  type IDisasterReport,
+} from '../reports/disasterReport.model.js';
 import { USER_ROLES } from '../users/user.constants.js';
 import type { Types } from 'mongoose';
 
@@ -19,13 +25,25 @@ export const staffTimelineEntrySchema = z
     fromStatus: z.string().optional(),
     toStatus: z.string().optional(),
     note: z.string().optional(),
-    visibility: z.enum(UPDATE_VISIBILITIES).meta({ description: '`reporter` entries are also shown to the citizen' }),
+    visibility: z
+      .enum(UPDATE_VISIBILITIES)
+      .meta({ description: '`reporter` entries are also shown to the citizen' }),
     location: geoPointSchema.optional(),
     createdAt: isoDate,
   })
   .meta({ id: 'TimelineEntry' });
 
-type TimelineRow = Pick<ICaseUpdate, 'type' | 'authorRole' | 'fromStatus' | 'toStatus' | 'note' | 'visibility' | 'location' | 'createdAt'> & {
+type TimelineRow = Pick<
+  ICaseUpdate,
+  | 'type'
+  | 'authorRole'
+  | 'fromStatus'
+  | 'toStatus'
+  | 'note'
+  | 'visibility'
+  | 'location'
+  | 'createdAt'
+> & {
   _id: Types.ObjectId;
   author?: Types.ObjectId | undefined;
 };
@@ -34,7 +52,14 @@ export function toStaffTimeline(rows: TimelineRow[]): z.output<typeof staffTimel
   return rows.map((row) => ({
     id: String(row._id),
     type: row.type,
-    ...(row.authorRole ? { author: { role: row.authorRole, ...(row.authorRole !== 'citizen' && row.author ? { id: String(row.author) } : {}) } } : {}),
+    ...(row.authorRole
+      ? {
+          author: {
+            role: row.authorRole,
+            ...(row.authorRole !== 'citizen' && row.author ? { id: String(row.author) } : {}),
+          },
+        }
+      : {}),
     ...(row.fromStatus ? { fromStatus: row.fromStatus } : {}),
     ...(row.toStatus ? { toStatus: row.toStatus } : {}),
     ...(row.note ? { note: row.note } : {}),
@@ -50,24 +75,35 @@ export const govReportSchema = z
     category: z.enum(DISASTER_CATEGORIES),
     description: z.string(),
     selfSeverity: z.enum(SELF_SEVERITIES).optional(),
-    incidentLocation: geoPointSchema.meta({ description: 'The REPORTED point — not an affected area' }),
+    incidentLocation: geoPointSchema.meta({
+      description: 'The REPORTED point — not an affected area',
+    }),
     accuracyMeters: z.number().optional(),
     locationSource: z.enum(LOCATION_SOURCES),
     address: z.string().optional(),
     media: z.array(mediaItemSchema),
     status: z.enum(DISASTER_REPORT_STATUSES),
-    reporterPseudonym: z.string().meta({ example: 'Citizen-9F3A1C0B27', description: 'Stable anonymous handle. Contact details need an audited reveal.' }),
+    reporterPseudonym: z.string().meta({
+      example: 'Citizen-9F3A1C0B27',
+      description: 'Stable anonymous handle. Contact details need an audited reveal.',
+    }),
     reviewedAt: isoDate.optional(),
     reviewNote: z.string().optional(),
     rejectionReason: z.string().optional(),
     duplicateOf: objectId.optional(),
     createdAt: isoDate,
     updatedAt: isoDate,
-    timeline: z.array(staffTimelineEntrySchema).optional().meta({ description: 'Only on the detail endpoint' }),
+    timeline: z
+      .array(staffTimelineEntrySchema)
+      .optional()
+      .meta({ description: 'Only on the detail endpoint' }),
   })
   .meta({ id: 'GovReport' });
 
-export function toGovReport(doc: IDisasterReport & { _id: Types.ObjectId }, timeline?: z.output<typeof staffTimelineEntrySchema>[]): z.output<typeof govReportSchema> {
+export function toGovReport(
+  doc: IDisasterReport & { _id: Types.ObjectId },
+  timeline?: z.output<typeof staffTimelineEntrySchema>[],
+): z.output<typeof govReportSchema> {
   return {
     id: String(doc._id),
     category: doc.category,
@@ -77,7 +113,14 @@ export function toGovReport(doc: IDisasterReport & { _id: Types.ObjectId }, time
     ...(doc.accuracyMeters === undefined ? {} : { accuracyMeters: doc.accuracyMeters }),
     locationSource: doc.locationSource,
     ...(doc.address ? { address: doc.address } : {}),
-    media: doc.media.map((m) => ({ kind: m.kind, publicId: m.publicId, secureUrl: m.secureUrl, ...(m.format ? { format: m.format } : {}), ...(m.bytes ? { bytes: m.bytes } : {}), ...(m.durationSeconds === undefined ? {} : { durationSeconds: m.durationSeconds }) })),
+    media: doc.media.map((m) => ({
+      kind: m.kind,
+      publicId: m.publicId,
+      secureUrl: m.secureUrl,
+      ...(m.format ? { format: m.format } : {}),
+      ...(m.bytes ? { bytes: m.bytes } : {}),
+      ...(m.durationSeconds === undefined ? {} : { durationSeconds: m.durationSeconds }),
+    })),
     status: doc.status,
     reporterPseudonym: doc.reporterPseudonym,
     ...(doc.reviewedAt ? { reviewedAt: doc.reviewedAt.toISOString() } : {}),
@@ -97,4 +140,7 @@ export const revealedContactSchema = z
     email: z.string().optional(),
     language: z.enum(['ne', 'en']),
   })
-  .meta({ id: 'RevealedContact', description: 'Private. Returned only by the audited reveal actions; never cached.' });
+  .meta({
+    id: 'RevealedContact',
+    description: 'Private. Returned only by the audited reveal actions; never cached.',
+  });

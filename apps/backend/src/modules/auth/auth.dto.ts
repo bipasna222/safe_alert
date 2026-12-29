@@ -6,7 +6,10 @@ export const tokenPairSchema = z
     accessToken: z.string().meta({ description: 'JWT, 15 minutes' }),
     refreshToken: z.string().meta({ description: 'Opaque, single-use; store the newest one' }),
     tokenType: z.literal('Bearer'),
-    expiresIn: z.number().int().meta({ description: 'Seconds until the access token expires', example: 900 }),
+    expiresIn: z
+      .number()
+      .int()
+      .meta({ description: 'Seconds until the access token expires', example: 900 }),
   })
   .meta({ id: 'TokenPair' });
 

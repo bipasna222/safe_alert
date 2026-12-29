@@ -13,13 +13,19 @@ export const stationSchema = z
     phone: z.string().optional(),
     location: geoPointSchema,
     hasJurisdiction: z.boolean().meta({ description: 'Whether a routing polygon is defined' }),
-    jurisdiction: z.object({ type: z.enum(['Polygon', 'MultiPolygon']), coordinates: z.array(z.unknown()) }).optional().meta({ description: 'Only on the detail endpoint' }),
+    jurisdiction: z
+      .object({ type: z.enum(['Polygon', 'MultiPolygon']), coordinates: z.array(z.unknown()) })
+      .optional()
+      .meta({ description: 'Only on the detail endpoint' }),
     status: z.enum(STATION_STATUSES),
     createdAt: isoDate,
   })
   .meta({ id: 'Station' });
 
-export function toStationDto(station: IPoliceStation & { _id: Types.ObjectId }, options: { withJurisdiction?: boolean } = {}): z.output<typeof stationSchema> {
+export function toStationDto(
+  station: IPoliceStation & { _id: Types.ObjectId },
+  options: { withJurisdiction?: boolean } = {},
+): z.output<typeof stationSchema> {
   return {
     id: String(station._id),
     name: station.name,
@@ -29,7 +35,9 @@ export function toStationDto(station: IPoliceStation & { _id: Types.ObjectId }, 
     ...(station.phone ? { phone: station.phone } : {}),
     location: station.location,
     hasJurisdiction: Boolean(station.jurisdiction),
-    ...(options.withJurisdiction && station.jurisdiction ? { jurisdiction: station.jurisdiction } : {}),
+    ...(options.withJurisdiction && station.jurisdiction
+      ? { jurisdiction: station.jurisdiction }
+      : {}),
     status: station.status,
     createdAt: station.createdAt.toISOString(),
   };

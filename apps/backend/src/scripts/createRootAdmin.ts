@@ -27,7 +27,9 @@ const { values } = parseArgs({
 });
 
 if (!values.email || !values.name || !values.authority || !values.designation) {
-  process.stderr.write('Usage: --email <email> --name <full name> --authority <authority name> --designation <title> [--force]\n');
+  process.stderr.write(
+    'Usage: --email <email> --name <full name> --authority <authority name> --designation <title> [--force]\n',
+  );
   process.exit(2);
 }
 

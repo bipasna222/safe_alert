@@ -1,4 +1,5 @@
 import { pino } from 'pino';
+import { afterEach } from 'vitest';
 import request from 'supertest';
 import type { Types } from 'mongoose';
 import { createApplication } from '../../src/app.js';
@@ -40,9 +41,21 @@ export const PASSWORD = 'correct-horse-battery-staple';
 
 export function createHarness(overrides: TestConfigOverrides = {}) {
   const otp = new CapturingOtpSender();
+  // Anything the server logs at error level (an unexpected 500, a swallowed timeline write, …)
+  // is collected, and the test fails if any appear — silent failures must not pass tests.
+  const serverErrors: string[] = [];
+  const logger = pino(
+    { level: 'error' },
+    { write: (line: string) => void serverErrors.push(line) },
+  );
+  afterEach(() => {
+    const lines = serverErrors.splice(0);
+    if (lines.length > 0)
+      throw new Error(`The server logged errors during the test:\n${lines.join('\n')}`);
+  });
   const application = createApplication({
     config: testConfig(overrides),
-    logger: pino({ level: 'silent' }),
+    logger,
     checkDatabase: async () => true,
     otpSender: otp,
   });
@@ -52,13 +65,21 @@ export function createHarness(overrides: TestConfigOverrides = {}) {
   /** Creates a user directly in the database with a real bcrypt hash, then signs in via the API. */
   async function signUp(
     role: UserRole,
-    options: { password?: string; displayName?: string; mustChangePassword?: boolean; stationIds?: Types.ObjectId[]; dutyStatus?: 'on_duty' | 'off_duty' } = {},
+    options: {
+      password?: string;
+      displayName?: string;
+      mustChangePassword?: boolean;
+      stationIds?: Types.ObjectId[];
+      dutyStatus?: 'on_duty' | 'off_duty';
+    } = {},
   ): Promise<TestUser> {
     counter += 1;
     const password = options.password ?? PASSWORD;
     const passwordHash = await ctx.passwords.hash(password);
     const isCitizen = role === 'citizen';
-    const identifier = isCitizen ? `+97798${String(10_000_000 + counter)}` : `${role}.${counter}@safealert.test`;
+    const identifier = isCitizen
+      ? `+97798${String(10_000_000 + counter)}`
+      : `${role}.${counter}@safealert.test`;
     const user = await UserModel.create({
       role,
       passwordHash,
@@ -82,18 +103,26 @@ export function createHarness(overrides: TestConfigOverrides = {}) {
         stationIds,
         badgeNumber: `B-${counter}`,
         dutyStatus: options.dutyStatus ?? 'off_duty',
-        ...(options.dutyStatus === 'on_duty' ? { lastLocation: { type: 'Point', coordinates: [85.32, 27.7] } } : {}),
+        ...(options.dutyStatus === 'on_duty'
+          ? { lastLocation: { type: 'Point', coordinates: [85.32, 27.7] } }
+          : {}),
       });
     }
     return signIn(user._id, role, identifier, password);
   }
 
-  async function signIn(_id: Types.ObjectId, role: UserRole, identifier: string, password: string): Promise<TestUser> {
+  async function signIn(
+    _id: Types.ObjectId,
+    role: UserRole,
+    identifier: string,
+    password: string,
+  ): Promise<TestUser> {
     const isCitizen = role === 'citizen';
     const res = await api
       .post(isCitizen ? '/api/v1/auth/login' : '/api/v1/auth/staff/login')
       .send(isCitizen ? { identifier, password } : { email: identifier, password });
-    if (res.status !== 200) throw new Error(`test sign-in failed: ${res.status} ${JSON.stringify(res.body)}`);
+    if (res.status !== 200)
+      throw new Error(`test sign-in failed: ${res.status} ${JSON.stringify(res.body)}`);
     const tokens = res.body.data.tokens as { accessToken: string; refreshToken: string };
     return {
       id: String(_id),
@@ -122,7 +151,8 @@ export function createHarness(overrides: TestConfigOverrides = {}) {
 
   /** Authenticated request helpers: `as(user).post('/reports/disaster', body)`. */
   function as(user: TestUser | undefined) {
-    const withAuth = <T extends request.Test>(test: T): T => (user ? (test.set('Authorization', user.bearer) as T) : test);
+    const withAuth = <T extends request.Test>(test: T): T =>
+      user ? test.set('Authorization', user.bearer) : test;
     return {
       get: (path: string) => withAuth(api.get(`/api/v1${path}`)),
       post: (path: string, body: object = {}) => withAuth(api.post(`/api/v1${path}`)).send(body),
@@ -132,7 +162,7 @@ export function createHarness(overrides: TestConfigOverrides = {}) {
     };
   }
 
-  return { ...application, otp, api, as, signUp, signIn, defaultStation };
+  return { ...application, otp, api, as, signUp, signIn, defaultStation, serverErrors };
 }
 
 export type Harness = ReturnType<typeof createHarness>;

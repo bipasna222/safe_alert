@@ -33,7 +33,14 @@ export function notificationsRoutes(): RouteSpec[] {
           description: 'A page of notifications',
           schema: notificationSchema,
           paged: true,
-          example: okBody([example], { limit: 20, count: 1, hasMore: false, nextCursor: null, sortBy: 'createdAt', order: 'desc' }),
+          example: okBody([example], {
+            limit: 20,
+            count: 1,
+            hasMore: false,
+            nextCursor: null,
+            sortBy: 'createdAt',
+            order: 'desc',
+          }),
         },
       },
       handler: c.list,
@@ -45,7 +52,13 @@ export function notificationsRoutes(): RouteSpec[] {
       summary: 'Number of unread notifications',
       tags: ['Notifications'],
       access: { type: 'permission', permission: 'notification:read_own' },
-      responses: { 200: { description: 'Count', schema: z.object({ unread: z.number().int() }), example: okBody({ unread: 3 }) } },
+      responses: {
+        200: {
+          description: 'Count',
+          schema: z.object({ unread: z.number().int() }),
+          example: okBody({ unread: 3 }),
+        },
+      },
       handler: c.unreadCount,
     },
     {
@@ -55,7 +68,13 @@ export function notificationsRoutes(): RouteSpec[] {
       summary: 'Mark all notifications as read',
       tags: ['Notifications'],
       access: { type: 'permission', permission: 'notification:read_own' },
-      responses: { 200: { description: 'How many were marked', schema: z.object({ marked: z.number().int() }), example: okBody({ marked: 3 }) } },
+      responses: {
+        200: {
+          description: 'How many were marked',
+          schema: z.object({ marked: z.number().int() }),
+          example: okBody({ marked: 3 }),
+        },
+      },
       handler: c.markAllRead,
     },
     {
@@ -68,7 +87,11 @@ export function notificationsRoutes(): RouteSpec[] {
       access: { type: 'permission', permission: 'notification:read_own' },
       request: { params: idParamsSchema },
       responses: {
-        200: { description: 'Updated notification', schema: notificationSchema, example: okBody({ ...example, readAt: '2026-12-29T10:20:00.000Z' }) },
+        200: {
+          description: 'Updated notification',
+          schema: notificationSchema,
+          example: okBody({ ...example, readAt: '2026-12-29T10:20:00.000Z' }),
+        },
         404: { description: '`NOTIFICATION_NOT_FOUND`' },
       },
       handler: c.markRead,

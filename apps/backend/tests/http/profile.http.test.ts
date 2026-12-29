@@ -21,22 +21,42 @@ describe('GET/PATCH /me', () => {
     const other = await h.signUp('citizen');
     const res = await h.as(user).get('/me');
     expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ id: user.id, role: 'citizen', displayName: 'Sita Gurung', phone: user.identifier });
+    expect(res.body.data).toMatchObject({
+      id: user.id,
+      role: 'citizen',
+      displayName: 'Sita Gurung',
+      phone: user.identifier,
+    });
     expect(JSON.stringify(res.body)).not.toContain(other.identifier);
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|mfa|failedLoginCount/);
   });
 
   it('updates name, language and home area', async () => {
     const user = await h.signUp('citizen');
-    const res = await h.as(user).patch('/me', { displayName: 'Sita G.', language: 'en', homeArea: { districtCode: 'KTM', municipalityCode: 'KTM-10' } });
+    const res = await h.as(user).patch('/me', {
+      displayName: 'Sita G.',
+      language: 'en',
+      homeArea: { districtCode: 'KTM', municipalityCode: 'KTM-10' },
+    });
     expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ displayName: 'Sita G.', language: 'en', homeArea: { districtCode: 'KTM', municipalityCode: 'KTM-10' } });
+    expect(res.body.data).toMatchObject({
+      displayName: 'Sita G.',
+      language: 'en',
+      homeArea: { districtCode: 'KTM', municipalityCode: 'KTM-10' },
+    });
     expect((await UserModel.findById(user._id))?.displayName).toBe('Sita G.');
   });
 
   it('cannot change role, phone, e-mail, status or anything else sensitive', async () => {
     const user = await h.signUp('citizen');
-    for (const forbidden of [{ role: 'government_admin' }, { phone: '9800000000' }, { email: 'x@y.np' }, { status: 'active' }, { mustChangePassword: false }, { pseudonym: 'Citizen-X' }]) {
+    for (const forbidden of [
+      { role: 'government_admin' },
+      { phone: '9800000000' },
+      { email: 'x@y.np' },
+      { status: 'active' },
+      { mustChangePassword: false },
+      { pseudonym: 'Citizen-X' },
+    ]) {
       const res = await h.as(user).patch('/me', forbidden);
       expect(res.status, JSON.stringify(forbidden)).toBe(400);
     }
@@ -54,17 +74,46 @@ describe('GET/PATCH /me', () => {
 describe('device (FCM token) registration', () => {
   it('registers a device, never returns the token, and is idempotent per installation', async () => {
     const user = await h.signUp('citizen');
-    const first = await h.as(user).put('/me/devices', device({ permissions: { notifications: 'granted', criticalAlerts: 'denied', location: 'when_in_use', batteryOptimized: true } }));
+    const first = await h.as(user).put(
+      '/me/devices',
+      device({
+        permissions: {
+          notifications: 'granted',
+          criticalAlerts: 'denied',
+          location: 'when_in_use',
+          batteryOptimized: true,
+        },
+      }),
+    );
     expect(first.status).toBe(200);
-    expect(first.body.data).toMatchObject({ installationId: 'install-aaaa-0001', platform: 'android', isActive: true, permissions: { notifications: 'granted', criticalAlerts: 'denied', location: 'when_in_use', batteryOptimized: true } });
+    expect(first.body.data).toMatchObject({
+      installationId: 'install-aaaa-0001',
+      platform: 'android',
+      isActive: true,
+      permissions: {
+        notifications: 'granted',
+        criticalAlerts: 'denied',
+        location: 'when_in_use',
+        batteryOptimized: true,
+      },
+    });
     expect(JSON.stringify(first.body)).not.toContain('fcm-');
 
-    const refreshed = await h.as(user).put('/me/devices', device({ fcmToken: `fcm-${'b'.repeat(40)}`, permissions: { criticalAlerts: 'granted' } }));
+    const refreshed = await h
+      .as(user)
+      .put(
+        '/me/devices',
+        device({ fcmToken: `fcm-${'b'.repeat(40)}`, permissions: { criticalAlerts: 'granted' } }),
+      );
     expect(refreshed.status).toBe(200);
     const rows = await DeviceTokenModel.find({ user: user._id });
     expect(rows).toHaveLength(1);
     expect(rows[0]?.fcmToken).toBe(`fcm-${'b'.repeat(40)}`);
-    expect(rows[0]?.permissions).toMatchObject({ notifications: 'granted', criticalAlerts: 'granted', location: 'when_in_use' }); // untouched fields kept
+    expect(rows[0]?.permissions).toMatchObject({
+      notifications: 'granted',
+      criticalAlerts: 'granted',
+      location: 'when_in_use',
+    }); // untouched fields kept
   });
 
   it('moves a token to the new account when a phone changes hands', async () => {
@@ -85,7 +134,12 @@ describe('device (FCM token) registration', () => {
     expect((await h.as(a).put('/me/devices', device({ fcmToken: 'short' }))).status).toBe(400);
     expect((await h.as(a).put('/me/devices', device({ isActive: false }))).status).toBe(400);
     await h.as(a).put('/me/devices', device());
-    await h.as(b).put('/me/devices', device({ installationId: 'install-bbbb-0002', fcmToken: `fcm-${'c'.repeat(40)}` }));
+    await h
+      .as(b)
+      .put(
+        '/me/devices',
+        device({ installationId: 'install-bbbb-0002', fcmToken: `fcm-${'c'.repeat(40)}` }),
+      );
     const list = await h.as(a).get('/me/devices');
     expect(list.body.data).toHaveLength(1);
     expect(list.body.data[0].installationId).toBe('install-aaaa-0001');
@@ -94,7 +148,13 @@ describe('device (FCM token) registration', () => {
   it('keeps at most 10 live devices per account, retiring the oldest', async () => {
     const user = await h.signUp('citizen');
     for (let i = 0; i < 12; i++) {
-      await h.as(user).put('/me/devices', device({ installationId: `install-${String(i).padStart(4, '0')}-xx`, fcmToken: `fcm-${String(i).padStart(2, '0')}${'z'.repeat(40)}` }));
+      await h.as(user).put(
+        '/me/devices',
+        device({
+          installationId: `install-${String(i).padStart(4, '0')}-xx`,
+          fcmToken: `fcm-${String(i).padStart(2, '0')}${'z'.repeat(40)}`,
+        }),
+      );
     }
     expect(await DeviceTokenModel.countDocuments({ user: user._id, isActive: true })).toBe(10);
   });

@@ -18,7 +18,10 @@ const base = (windowMs: number) => ({
 });
 
 /** Global per-IP limit applied to every route except health probes. */
-export function createGlobalRateLimiter(options: { windowMs: number; max: number }): RequestHandler {
+export function createGlobalRateLimiter(options: {
+  windowMs: number;
+  max: number;
+}): RequestHandler {
   return rateLimit({ ...base(options.windowMs), limit: options.max });
 }
 
@@ -26,7 +29,12 @@ const ip = (req: Request): string => ipKeyGenerator(req.ip ?? 'unknown');
 
 function bodyIdentifier(req: Request): string {
   const body = req.body as { identifier?: unknown; email?: unknown } | undefined;
-  const value = typeof body?.identifier === 'string' ? body.identifier : typeof body?.email === 'string' ? body.email : '';
+  const value =
+    typeof body?.identifier === 'string'
+      ? body.identifier
+      : typeof body?.email === 'string'
+        ? body.email
+        : '';
   return value.trim().toLowerCase().slice(0, 100);
 }
 
@@ -45,7 +53,11 @@ export function createRouteLimiters(config: AppConfig): RouteLimiters {
   const { windowMs, authMax, reportMax } = config.http.rateLimit;
   const perUser = (req: Request) => (req.auth ? String(req.auth.userId) : ip(req));
   return {
-    login: rateLimit({ ...base(windowMs), limit: authMax, keyGenerator: (req) => `${ip(req)}|${bodyIdentifier(req)}` }),
+    login: rateLimit({
+      ...base(windowMs),
+      limit: authMax,
+      keyGenerator: (req) => `${ip(req)}|${bodyIdentifier(req)}`,
+    }),
     accountFlow: rateLimit({ ...base(windowMs), limit: authMax, keyGenerator: ip }),
     report: rateLimit({ ...base(windowMs), limit: reportMax, keyGenerator: perUser }),
     sos: rateLimit({ ...base(windowMs), limit: reportMax * 3, keyGenerator: perUser }),

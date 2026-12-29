@@ -29,13 +29,21 @@ const example = {
   updatedAt: '2026-12-29T10:20:00.000Z',
 };
 const notFound = { description: '`REPORT_NOT_FOUND`' };
-const badTransition = { description: '`INVALID_TRANSITION` (e.g. verifying a report nobody is reviewing) or `CONFLICT_STATE` (somebody else changed it first)' };
+const badTransition = {
+  description:
+    '`INVALID_TRANSITION` (e.g. verifying a report nobody is reviewing) or `CONFLICT_STATE` (somebody else changed it first)',
+};
 
 export function govReportsRoutes(gov: GovReportsService): RouteSpec[] {
   const c = createGovReportsController(gov);
   const review = { type: 'permission', permission: 'disaster_report:review' } as const;
   const verify = { type: 'permission', permission: 'disaster_report:verify' } as const;
-  const action = (partial: Omit<RouteSpec, 'method' | 'tags' | 'access'>): RouteSpec => ({ method: 'post', tags: ['Government verification'], access: verify, ...partial });
+  const action = (partial: Omit<RouteSpec, 'method' | 'tags' | 'access'>): RouteSpec => ({
+    method: 'post',
+    tags: ['Government verification'],
+    access: verify,
+    ...partial,
+  });
 
   return [
     {
@@ -43,11 +51,26 @@ export function govReportsRoutes(gov: GovReportsService): RouteSpec[] {
       path: '/gov/reports',
       operationId: 'listDisasterReportsForReview',
       summary: 'Verification queue',
-      description: 'Disaster reports, oldest first by default. Reporters appear only as a pseudonym; the citizen’s user id and contact details are never included.',
+      description:
+        'Disaster reports, oldest first by default. Reporters appear only as a pseudonym; the citizen’s user id and contact details are never included.',
       tags: ['Government verification'],
       access: review,
       request: { query: listGovReportsQuerySchema },
-      responses: { 200: { description: 'A page of reports', schema: govReportSchema, paged: true, example: okBody([example], { limit: 20, count: 1, hasMore: false, nextCursor: null, sortBy: 'createdAt', order: 'asc' }) } },
+      responses: {
+        200: {
+          description: 'A page of reports',
+          schema: govReportSchema,
+          paged: true,
+          example: okBody([example], {
+            limit: 20,
+            count: 1,
+            hasMore: false,
+            nextCursor: null,
+            sortBy: 'createdAt',
+            order: 'asc',
+          }),
+        },
+      },
       handler: c.list,
     },
     {
@@ -62,7 +85,19 @@ export function govReportsRoutes(gov: GovReportsService): RouteSpec[] {
         200: {
           description: 'The report',
           schema: govReportSchema,
-          example: okBody({ ...example, timeline: [{ id: '6772a1f2c4e1b2a3d4e5f7a1', type: 'status_change', toStatus: 'submitted', note: 'Your report was received.', visibility: 'reporter', createdAt: '2026-12-29T10:15:00.000Z' }] }),
+          example: okBody({
+            ...example,
+            timeline: [
+              {
+                id: '6772a1f2c4e1b2a3d4e5f7a1',
+                type: 'status_change',
+                toStatus: 'submitted',
+                note: 'Your report was received.',
+                visibility: 'reporter',
+                createdAt: '2026-12-29T10:15:00.000Z',
+              },
+            ],
+          }),
         },
         404: notFound,
       },
@@ -72,18 +107,41 @@ export function govReportsRoutes(gov: GovReportsService): RouteSpec[] {
       path: '/gov/reports/:id/start-review',
       operationId: 'startReviewingReport',
       summary: 'Start reviewing a report',
-      description: '`submitted` → `under_review`. The reporter sees “An official has started reviewing your report.”',
+      description:
+        '`submitted` → `under_review`. The reporter sees “An official has started reviewing your report.”',
       request: { params: idParamsSchema, body: startReviewBodySchema },
-      responses: { 200: { description: 'Updated report', schema: govReportSchema, example: okBody(example) }, 404: notFound, 409: badTransition },
+      responses: {
+        200: { description: 'Updated report', schema: govReportSchema, example: okBody(example) },
+        404: notFound,
+        409: badTransition,
+      },
       handler: c.startReview,
     }),
     action({
       path: '/gov/reports/:id/verify',
       operationId: 'verifyReport',
       summary: 'Verify a report',
-      description: '`under_review` → `verified`: an official judged the report credible. This does **not** define an affected area or issue an alert. The reporter is notified; audited.',
-      request: { params: idParamsSchema, body: verifyBodySchema, bodyExamples: { withNote: { summary: 'With an internal note', value: { note: 'Matches the district office’s own report from this morning.' } } } },
-      responses: { 200: { description: 'Updated report', schema: govReportSchema, example: okBody({ ...example, status: 'verified' }) }, 404: notFound, 409: badTransition },
+      description:
+        '`under_review` → `verified`: an official judged the report credible. This does **not** define an affected area or issue an alert. The reporter is notified; audited.',
+      request: {
+        params: idParamsSchema,
+        body: verifyBodySchema,
+        bodyExamples: {
+          withNote: {
+            summary: 'With an internal note',
+            value: { note: 'Matches the district office’s own report from this morning.' },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Updated report',
+          schema: govReportSchema,
+          example: okBody({ ...example, status: 'verified' }),
+        },
+        404: notFound,
+        409: badTransition,
+      },
       handler: c.verify,
     }),
     action({
@@ -91,26 +149,81 @@ export function govReportsRoutes(gov: GovReportsService): RouteSpec[] {
       operationId: 'rejectReport',
       summary: 'Reject a report',
       description: 'The `reason` is shown to the reporter. Audited.',
-      request: { params: idParamsSchema, body: rejectBodySchema, bodyExamples: { reason: { summary: 'Reject', value: { reason: 'The photo shows a different location.' } } } },
-      responses: { 200: { description: 'Updated report', schema: govReportSchema, example: okBody({ ...example, status: 'rejected', rejectionReason: 'The photo shows a different location.' }) }, 404: notFound, 409: badTransition },
+      request: {
+        params: idParamsSchema,
+        body: rejectBodySchema,
+        bodyExamples: {
+          reason: { summary: 'Reject', value: { reason: 'The photo shows a different location.' } },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Updated report',
+          schema: govReportSchema,
+          example: okBody({
+            ...example,
+            status: 'rejected',
+            rejectionReason: 'The photo shows a different location.',
+          }),
+        },
+        404: notFound,
+        409: badTransition,
+      },
       handler: c.reject,
     }),
     action({
       path: '/gov/reports/:id/request-info',
       operationId: 'requestMoreInformation',
       summary: 'Ask the reporter for more information',
-      description: '`under_review` → `needs_info`. The reporter answers with `POST /reports/disaster/{id}/respond`.',
-      request: { params: idParamsSchema, body: requestInfoBodySchema, bodyExamples: { ask: { summary: 'Ask', value: { message: 'Please confirm the name of the nearest school.' } } } },
-      responses: { 200: { description: 'Updated report', schema: govReportSchema, example: okBody({ ...example, status: 'needs_info' }) }, 404: notFound, 409: badTransition },
+      description:
+        '`under_review` → `needs_info`. The reporter answers with `POST /reports/disaster/{id}/respond`.',
+      request: {
+        params: idParamsSchema,
+        body: requestInfoBodySchema,
+        bodyExamples: {
+          ask: {
+            summary: 'Ask',
+            value: { message: 'Please confirm the name of the nearest school.' },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Updated report',
+          schema: govReportSchema,
+          example: okBody({ ...example, status: 'needs_info' }),
+        },
+        404: notFound,
+        409: badTransition,
+      },
       handler: c.requestInfo,
     }),
     action({
       path: '/gov/reports/:id/duplicate',
       operationId: 'markReportDuplicate',
       summary: 'Mark a report as a duplicate of another',
-      description: 'Never automatic: a person decides. Nothing about the incident area is derived from either report.',
-      request: { params: idParamsSchema, body: duplicateBodySchema, bodyExamples: { dup: { summary: 'Duplicate', value: { duplicateOf: '6772a1f2c4e1b2a3d4e5f7b9' } } } },
-      responses: { 200: { description: 'Updated report', schema: govReportSchema, example: okBody({ ...example, status: 'duplicate', duplicateOf: '6772a1f2c4e1b2a3d4e5f7b9' }) }, 404: notFound, 409: badTransition },
+      description:
+        'Never automatic: a person decides. Nothing about the incident area is derived from either report.',
+      request: {
+        params: idParamsSchema,
+        body: duplicateBodySchema,
+        bodyExamples: {
+          dup: { summary: 'Duplicate', value: { duplicateOf: '6772a1f2c4e1b2a3d4e5f7b9' } },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Updated report',
+          schema: govReportSchema,
+          example: okBody({
+            ...example,
+            status: 'duplicate',
+            duplicateOf: '6772a1f2c4e1b2a3d4e5f7b9',
+          }),
+        },
+        404: notFound,
+        409: badTransition,
+      },
       handler: c.markDuplicate,
     }),
     {
@@ -118,11 +231,28 @@ export function govReportsRoutes(gov: GovReportsService): RouteSpec[] {
       path: '/gov/reports/:id/reveal-reporter',
       operationId: 'revealReporterContact',
       summary: 'Reveal the reporter’s contact details',
-      description: 'The only way for government staff to see who reported. Government Admin only, a written justification is mandatory, the action is audited and the reporter is notified. The response is never cached.',
+      description:
+        'The only way for government staff to see who reported. Government Admin only, a written justification is mandatory, the action is audited and the reporter is notified. The response is never cached.',
       tags: ['Government verification'],
       access: { type: 'permission', permission: 'reporter:reveal_government' },
-      request: { params: idParamsSchema, body: revealBodySchema, bodyExamples: { reveal: { summary: 'Reveal', value: { reason: 'Need to call the reporter to confirm the exact bridge location.' } } } },
-      responses: { 200: { description: 'Contact details', schema: revealedContactSchema, example: okBody({ displayName: 'Sita Gurung', phone: '+9779841234567', language: 'ne' }) }, 404: notFound },
+      request: {
+        params: idParamsSchema,
+        body: revealBodySchema,
+        bodyExamples: {
+          reveal: {
+            summary: 'Reveal',
+            value: { reason: 'Need to call the reporter to confirm the exact bridge location.' },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Contact details',
+          schema: revealedContactSchema,
+          example: okBody({ displayName: 'Sita Gurung', phone: '+9779841234567', language: 'ne' }),
+        },
+        404: notFound,
+      },
       handler: c.revealReporter,
     },
   ];

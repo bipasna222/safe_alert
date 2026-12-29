@@ -34,10 +34,14 @@ import type {
 const SOS_ACK_SECONDS = 60;
 const CASE_ACK_SECONDS = 15 * 60;
 
-const isDuplicateKey = (error: unknown): boolean => (error as { code?: number } | null)?.code === 11000;
+const isDuplicateKey = (error: unknown): boolean =>
+  (error as { code?: number } | null)?.code === 11000;
 
 const pointFrom = (location: IncidentLocationInput) => ({
-  incidentLocation: { type: 'Point' as const, coordinates: [location.longitude, location.latitude] as [number, number] },
+  incidentLocation: {
+    type: 'Point' as const,
+    coordinates: [location.longitude, location.latitude] as [number, number],
+  },
   ...(location.accuracyMeters === undefined ? {} : { accuracyMeters: location.accuracyMeters }),
   locationSource: location.source,
   ...(location.address ? { address: location.address } : {}),
@@ -57,19 +61,37 @@ export function createReportsService(ctx: AppContext) {
     return user.pseudonym;
   }
 
-  async function ownTimeline(subjectType: 'DisasterReport' | 'PoliceCase', id: Types.ObjectId, mapStatus: (raw: string) => string | undefined) {
-    const rows = await CaseUpdateModel.find({ subjectType, subjectId: id, visibility: 'reporter' }).sort({ createdAt: 1, _id: 1 }).lean();
+  async function ownTimeline(
+    subjectType: 'DisasterReport' | 'PoliceCase',
+    id: Types.ObjectId,
+    mapStatus: (raw: string) => string | undefined,
+  ) {
+    const rows = await CaseUpdateModel.find({ subjectType, subjectId: id, visibility: 'reporter' })
+      .sort({ createdAt: 1, _id: 1 })
+      .lean();
     return toCitizenTimeline(rows, mapStatus);
   }
 
-  const mapDisaster = (raw: string) => CITIZEN_DISASTER_STATUS[raw as keyof typeof CITIZEN_DISASTER_STATUS];
+  const mapDisaster = (raw: string) =>
+    CITIZEN_DISASTER_STATUS[raw as keyof typeof CITIZEN_DISASTER_STATUS];
   const mapCase = (raw: string) => CITIZEN_CASE_STATUS[raw as keyof typeof CITIZEN_CASE_STATUS];
 
-  async function createCase(auth: AuthContext, input: { category: IPoliceCase['category']; description: string; location: IncidentLocationInput; media: z.output<typeof createPoliceReportBodySchema>['media'] }, options: { sos: boolean; idempotencyKey?: string | undefined }) {
+  async function createCase(
+    auth: AuthContext,
+    input: {
+      category: IPoliceCase['category'];
+      description: string;
+      location: IncidentLocationInput;
+      media: z.output<typeof createPoliceReportBodySchema>['media'];
+    },
+    options: { sos: boolean; idempotencyKey?: string | undefined },
+  ) {
     const pseudonym = await pseudonymOf(auth.userId);
     const geometry = pointFrom(input.location);
     const { station } = await routeToStation(geometry.incidentLocation);
-    const deadline = new Date(ctx.now().getTime() + (options.sos ? SOS_ACK_SECONDS : CASE_ACK_SECONDS) * 1000);
+    const deadline = new Date(
+      ctx.now().getTime() + (options.sos ? SOS_ACK_SECONDS : CASE_ACK_SECONDS) * 1000,
+    );
 
     try {
       const created = await PoliceCaseModel.create({
@@ -88,7 +110,7 @@ export function createReportsService(ctx: AppContext) {
       await addTimeline({
         subjectType: 'PoliceCase',
         subjectId: created._id,
-        type: 'status_change',
+        type: 'system',
         toStatus: 'new',
         note: options.sos ? TIMELINE_TEXT.sosReceived : TIMELINE_TEXT.caseReceived,
         visibility: 'reporter',
@@ -96,7 +118,10 @@ export function createReportsService(ctx: AppContext) {
       return { report: toCitizenPoliceReport(created.toObject()), replayed: false };
     } catch (error) {
       if (isDuplicateKey(error) && options.idempotencyKey) {
-        const existing = await PoliceCaseModel.findOne({ reporter: auth.userId, idempotencyKey: options.idempotencyKey }).lean();
+        const existing = await PoliceCaseModel.findOne({
+          reporter: auth.userId,
+          idempotencyKey: options.idempotencyKey,
+        }).lean();
         if (existing) return { report: toCitizenPoliceReport(existing), replayed: true };
       }
       throw error;
@@ -104,7 +129,11 @@ export function createReportsService(ctx: AppContext) {
   }
 
   return {
-    async createDisaster(auth: AuthContext, input: z.output<typeof createDisasterReportBodySchema>, idempotencyKey?: string) {
+    async createDisaster(
+      auth: AuthContext,
+      input: z.output<typeof createDisasterReportBodySchema>,
+      idempotencyKey?: string,
+    ) {
       const pseudonym = await pseudonymOf(auth.userId);
       try {
         const created = await DisasterReportModel.create({
@@ -117,18 +146,32 @@ export function createReportsService(ctx: AppContext) {
           media: input.media,
           ...(idempotencyKey ? { idempotencyKey } : {}),
         });
-        await addTimeline({ subjectType: 'DisasterReport', subjectId: created._id, type: 'status_change', toStatus: 'submitted', note: TIMELINE_TEXT.disasterReceived, visibility: 'reporter' });
+        await addTimeline({
+          subjectType: 'DisasterReport',
+          subjectId: created._id,
+          type: 'system',
+          toStatus: 'submitted',
+          note: TIMELINE_TEXT.disasterReceived,
+          visibility: 'reporter',
+        });
         return { report: toCitizenDisasterReport(created.toObject()), replayed: false };
       } catch (error) {
         if (isDuplicateKey(error) && idempotencyKey) {
-          const existing = await DisasterReportModel.findOne({ reporter: auth.userId, idempotencyKey }).lean();
+          const existing = await DisasterReportModel.findOne({
+            reporter: auth.userId,
+            idempotencyKey,
+          }).lean();
           if (existing) return { report: toCitizenDisasterReport(existing), replayed: true };
         }
         throw error;
       }
     },
 
-    createPolice(auth: AuthContext, input: z.output<typeof createPoliceReportBodySchema>, idempotencyKey?: string) {
+    createPolice(
+      auth: AuthContext,
+      input: z.output<typeof createPoliceReportBodySchema>,
+      idempotencyKey?: string,
+    ) {
       return createCase(auth, input, { sos: false, idempotencyKey });
     },
 
@@ -136,15 +179,24 @@ export function createReportsService(ctx: AppContext) {
     createSos(auth: AuthContext, input: z.output<typeof sosBodySchema>, idempotencyKey?: string) {
       return createCase(
         auth,
-        { category: 'other', description: input.description ?? 'SOS emergency alert', location: input.location, media: input.media },
+        {
+          category: 'other',
+          description: input.description ?? 'SOS emergency alert',
+          location: input.location,
+          media: input.media,
+        },
         { sos: true, idempotencyKey },
       );
     },
 
-    async listDisaster(auth: AuthContext, query: z.output<typeof listMyDisasterReportsQuerySchema>) {
+    async listDisaster(
+      auth: AuthContext,
+      query: z.output<typeof listMyDisasterReportsQuerySchema>,
+    ) {
       const filter: QueryFilter<IDisasterReport> = { reporter: auth.userId };
       if (query.category) filter.category = query.category;
-      if (query.status) filter.status = trusted({ $in: rawStatusesFor(CITIZEN_DISASTER_STATUS, query.status) });
+      if (query.status)
+        filter.status = trusted({ $in: rawStatusesFor(CITIZEN_DISASTER_STATUS, query.status) });
       const page = await paginate(DisasterReportModel, filter, query);
       return { items: page.items.map((doc) => toCitizenDisasterReport(doc)), meta: page.meta };
     },
@@ -152,7 +204,8 @@ export function createReportsService(ctx: AppContext) {
     async listPolice(auth: AuthContext, query: z.output<typeof listMyPoliceReportsQuerySchema>) {
       const filter: QueryFilter<IPoliceCase> = { reporter: auth.userId };
       if (query.category) filter.category = query.category;
-      if (query.status) filter.status = trusted({ $in: rawStatusesFor(CITIZEN_CASE_STATUS, query.status) });
+      if (query.status)
+        filter.status = trusted({ $in: rawStatusesFor(CITIZEN_CASE_STATUS, query.status) });
       const page = await paginate(PoliceCaseModel, filter, query);
       return { items: page.items.map((doc) => toCitizenPoliceReport(doc)), meta: page.meta };
     },
@@ -160,7 +213,10 @@ export function createReportsService(ctx: AppContext) {
     async getDisaster(auth: AuthContext, id: string) {
       const doc = await DisasterReportModel.findOne({ _id: id, reporter: auth.userId }).lean();
       if (!doc) throw new NotFoundError('Report not found', 'REPORT_NOT_FOUND');
-      return toCitizenDisasterReport(doc, await ownTimeline('DisasterReport', doc._id, mapDisaster));
+      return toCitizenDisasterReport(
+        doc,
+        await ownTimeline('DisasterReport', doc._id, mapDisaster),
+      );
     },
 
     async getPolice(auth: AuthContext, id: string) {
@@ -173,25 +229,53 @@ export function createReportsService(ctx: AppContext) {
       const doc = await DisasterReportModel.findOne({ _id: id, reporter: auth.userId });
       if (!doc) throw new NotFoundError('Report not found', 'REPORT_NOT_FOUND');
       if (doc.status !== 'submitted' && doc.status !== 'needs_info') {
-        throw new ConflictError('A report can only be cancelled before an official starts reviewing it', 'REPORT_NOT_CANCELLABLE');
+        throw new ConflictError(
+          'A report can only be cancelled before an official starts reviewing it',
+          'REPORT_NOT_CANCELLABLE',
+        );
       }
       const from = doc.status;
       doc.status = 'cancelled';
       await doc.save();
-      await addTimeline({ subjectType: 'DisasterReport', subjectId: doc._id, type: 'status_change', fromStatus: from, toStatus: 'cancelled', note: TIMELINE_TEXT.cancelled, author: { id: auth.userId, role: 'citizen' }, visibility: 'reporter' });
+      await addTimeline({
+        subjectType: 'DisasterReport',
+        subjectId: doc._id,
+        type: 'status_change',
+        fromStatus: from,
+        toStatus: 'cancelled',
+        note: TIMELINE_TEXT.cancelled,
+        author: { id: auth.userId, role: 'citizen' },
+        visibility: 'reporter',
+      });
       return toCitizenDisasterReport(doc.toObject());
     },
 
     /** The citizen answers an official's request for more information. */
-    async respondDisaster(auth: AuthContext, id: string, input: z.output<typeof respondBodySchema>) {
+    async respondDisaster(
+      auth: AuthContext,
+      id: string,
+      input: z.output<typeof respondBodySchema>,
+    ) {
       const doc = await DisasterReportModel.findOne({ _id: id, reporter: auth.userId });
       if (!doc) throw new NotFoundError('Report not found', 'REPORT_NOT_FOUND');
       if (doc.status !== 'needs_info') {
-        throw new ConflictError('No information has been requested for this report', 'NO_INFORMATION_REQUESTED');
+        throw new ConflictError(
+          'No information has been requested for this report',
+          'NO_INFORMATION_REQUESTED',
+        );
       }
       doc.status = 'under_review';
       await doc.save();
-      await addTimeline({ subjectType: 'DisasterReport', subjectId: doc._id, type: 'note', fromStatus: 'needs_info', toStatus: 'under_review', note: input.message, author: { id: auth.userId, role: 'citizen' }, visibility: 'reporter' });
+      await addTimeline({
+        subjectType: 'DisasterReport',
+        subjectId: doc._id,
+        type: 'note',
+        fromStatus: 'needs_info',
+        toStatus: 'under_review',
+        note: input.message,
+        author: { id: auth.userId, role: 'citizen' },
+        visibility: 'reporter',
+      });
       return toCitizenDisasterReport(doc.toObject());
     },
   };

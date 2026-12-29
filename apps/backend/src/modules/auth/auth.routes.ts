@@ -53,15 +53,33 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
       request: {
         body: registerBodySchema,
         bodyExamples: {
-          minimal: { summary: 'Phone and password', value: { phone: '9841234567', password: 'correct-horse-battery', displayName: 'Sita Gurung' } },
+          minimal: {
+            summary: 'Phone and password',
+            value: {
+              phone: '9841234567',
+              password: 'correct-horse-battery',
+              displayName: 'Sita Gurung',
+            },
+          },
           full: {
             summary: 'With optional fields',
-            value: { phone: '+9779841234567', password: 'correct-horse-battery', displayName: 'Sita Gurung', email: 'sita@example.np', language: 'ne', homeArea: { districtCode: 'KTM' } },
+            value: {
+              phone: '+9779841234567',
+              password: 'correct-horse-battery',
+              displayName: 'Sita Gurung',
+              email: 'sita@example.np',
+              language: 'ne',
+              homeArea: { districtCode: 'KTM' },
+            },
           },
         },
       },
       responses: {
-        201: { description: 'Account created and signed in', schema: authResultSchema, example: okBody({ user: exampleProfile, tokens: exampleTokens }) },
+        201: {
+          description: 'Account created and signed in',
+          schema: authResultSchema,
+          example: okBody({ user: exampleProfile, tokens: exampleTokens }),
+        },
         409: { description: '`DUPLICATE_RESOURCE`: the phone or e-mail is already registered' },
       },
       handler: c.register,
@@ -78,10 +96,19 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
       rateLimit: limiters.login,
       request: {
         body: loginBodySchema,
-        bodyExamples: { phone: { summary: 'By phone', value: { identifier: '9841234567', password: 'correct-horse-battery' } } },
+        bodyExamples: {
+          phone: {
+            summary: 'By phone',
+            value: { identifier: '9841234567', password: 'correct-horse-battery' },
+          },
+        },
       },
       responses: {
-        200: { description: 'Signed in', schema: authResultSchema, example: okBody({ user: exampleProfile, tokens: exampleTokens }) },
+        200: {
+          description: 'Signed in',
+          schema: authResultSchema,
+          example: okBody({ user: exampleProfile, tokens: exampleTokens }),
+        },
         401: { description: '`AUTH_INVALID_CREDENTIALS`' },
       },
       handler: c.login,
@@ -98,13 +125,28 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
       rateLimit: limiters.login,
       request: {
         body: staffLoginBodySchema,
-        bodyExamples: { staff: { summary: 'Dispatcher', value: { email: 'dispatcher@police.example.np', password: 'temporary-password-123' } } },
+        bodyExamples: {
+          staff: {
+            summary: 'Dispatcher',
+            value: { email: 'dispatcher@police.example.np', password: 'temporary-password-123' },
+          },
+        },
       },
       responses: {
         200: {
           description: 'Signed in',
           schema: authResultSchema,
-          example: okBody({ user: { ...exampleProfile, role: 'dispatcher', email: 'dispatcher@police.example.np', phone: undefined, pseudonym: undefined, mustChangePassword: true }, tokens: exampleTokens }),
+          example: okBody({
+            user: {
+              ...exampleProfile,
+              role: 'dispatcher',
+              email: 'dispatcher@police.example.np',
+              phone: undefined,
+              pseudonym: undefined,
+              mustChangePassword: true,
+            },
+            tokens: exampleTokens,
+          }),
         },
         401: { description: '`AUTH_INVALID_CREDENTIALS`' },
       },
@@ -119,9 +161,21 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
         'Refresh tokens are single-use. The response contains a NEW refresh token that replaces the old one. Presenting an old (already used) refresh token revokes the whole session (`AUTH_SESSION_REVOKED`) because it indicates the token was copied.',
       tags: ['Auth'],
       access: { type: 'public' },
-      request: { body: refreshBodySchema, bodyExamples: { refresh: { summary: 'Refresh', value: { refreshToken: 'q3v9d2n1xk8Zr5fT0h7Lw4aBcYJmP6uEoS_iGtNHDyA' } } } },
+      request: {
+        body: refreshBodySchema,
+        bodyExamples: {
+          refresh: {
+            summary: 'Refresh',
+            value: { refreshToken: 'q3v9d2n1xk8Zr5fT0h7Lw4aBcYJmP6uEoS_iGtNHDyA' },
+          },
+        },
+      },
       responses: {
-        200: { description: 'New token pair', schema: tokenPairSchema, example: okBody(exampleTokens) },
+        200: {
+          description: 'New token pair',
+          schema: tokenPairSchema,
+          example: okBody(exampleTokens),
+        },
         401: { description: '`AUTH_REFRESH_INVALID` or `AUTH_SESSION_REVOKED` — sign in again' },
       },
       handler: c.refresh,
@@ -131,11 +185,26 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
       path: '/auth/logout',
       operationId: 'logout',
       summary: 'Sign out this device',
-      description: 'Revokes the current session immediately (the access token stops working at once). Pass `installationId` to also stop push notifications to this device.',
+      description:
+        'Revokes the current session immediately (the access token stops working at once). Pass `installationId` to also stop push notifications to this device.',
       tags: ['Auth'],
       access: { type: 'authenticated', allowPasswordChangePending: true },
-      request: { body: logoutBodySchema, bodyExamples: { withDevice: { summary: 'Also unregister the device', value: { installationId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d' } } } },
-      responses: { 200: { description: 'Signed out', schema: messageSchema, example: messageExample('Signed out') } },
+      request: {
+        body: logoutBodySchema,
+        bodyExamples: {
+          withDevice: {
+            summary: 'Also unregister the device',
+            value: { installationId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d' },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Signed out',
+          schema: messageSchema,
+          example: messageExample('Signed out'),
+        },
+      },
       handler: c.logout,
     },
     {
@@ -143,11 +212,16 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
       path: '/auth/logout-all',
       operationId: 'logoutAll',
       summary: 'Sign out everywhere',
-      description: 'Revokes every session of the account and stops push notifications to all its devices.',
+      description:
+        'Revokes every session of the account and stops push notifications to all its devices.',
       tags: ['Auth'],
       access: { type: 'authenticated', allowPasswordChangePending: true },
       responses: {
-        200: { description: 'All sessions revoked', schema: messageSchema.extend({ sessionsRevoked: z.number().int() }), example: okBody({ message: 'Signed out of all devices', sessionsRevoked: 3 }) },
+        200: {
+          description: 'All sessions revoked',
+          schema: messageSchema.extend({ sessionsRevoked: z.number().int() }),
+          example: okBody({ message: 'Signed out of all devices', sessionsRevoked: 3 }),
+        },
       },
       handler: c.logoutAll,
     },
@@ -161,8 +235,17 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
       tags: ['Auth'],
       access: { type: 'public' },
       rateLimit: limiters.accountFlow,
-      request: { body: forgotPasswordBodySchema, bodyExamples: { phone: { summary: 'By phone', value: { identifier: '9841234567' } } } },
-      responses: { 202: { description: 'Accepted (always)', schema: messageSchema, example: messageExample('If an account exists, a code has been sent.') } },
+      request: {
+        body: forgotPasswordBodySchema,
+        bodyExamples: { phone: { summary: 'By phone', value: { identifier: '9841234567' } } },
+      },
+      responses: {
+        202: {
+          description: 'Accepted (always)',
+          schema: messageSchema,
+          example: messageExample('If an account exists, a code has been sent.'),
+        },
+      },
       handler: c.forgotPassword,
     },
     {
@@ -170,12 +253,31 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
       path: '/auth/password/reset',
       operationId: 'resetPassword',
       summary: 'Finish a password reset',
-      description: 'Sets a new password using the code. Success signs the account out everywhere. A wrong, expired or used code is `VALIDATION_FAILED` with `details[0].code = RESET_CODE_INVALID`.',
+      description:
+        'Sets a new password using the code. Success signs the account out everywhere. A wrong, expired or used code is `VALIDATION_FAILED` with `details[0].code = RESET_CODE_INVALID`.',
       tags: ['Auth'],
       access: { type: 'public' },
       rateLimit: limiters.accountFlow,
-      request: { body: resetPasswordBodySchema, bodyExamples: { reset: { summary: 'Reset', value: { identifier: '9841234567', code: '482915', newPassword: 'a-brand-new-passphrase' } } } },
-      responses: { 200: { description: 'Password updated', schema: messageSchema, example: messageExample('Password updated. Please sign in with your new password.') } },
+      request: {
+        body: resetPasswordBodySchema,
+        bodyExamples: {
+          reset: {
+            summary: 'Reset',
+            value: {
+              identifier: '9841234567',
+              code: '482915',
+              newPassword: 'a-brand-new-passphrase',
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Password updated',
+          schema: messageSchema,
+          example: messageExample('Password updated. Please sign in with your new password.'),
+        },
+      },
       handler: c.resetPassword,
     },
     {
@@ -183,11 +285,29 @@ export function authRoutes(auth: AuthService, limiters: RouteLimiters): RouteSpe
       path: '/auth/password/change',
       operationId: 'changePassword',
       summary: 'Change own password',
-      description: 'Requires the current password. Signs out every OTHER session. This is also the call that completes the forced change for staff who signed in with a temporary password (staff passwords need at least 12 characters).',
+      description:
+        'Requires the current password. Signs out every OTHER session. This is also the call that completes the forced change for staff who signed in with a temporary password (staff passwords need at least 12 characters).',
       tags: ['Auth'],
       access: { type: 'authenticated', allowPasswordChangePending: true },
-      request: { body: changePasswordBodySchema, bodyExamples: { change: { summary: 'Change', value: { currentPassword: 'temporary-password-123', newPassword: 'a-long-and-unique-passphrase' } } } },
-      responses: { 200: { description: 'Password changed', schema: messageSchema, example: messageExample('Password changed. Other devices were signed out.') } },
+      request: {
+        body: changePasswordBodySchema,
+        bodyExamples: {
+          change: {
+            summary: 'Change',
+            value: {
+              currentPassword: 'temporary-password-123',
+              newPassword: 'a-long-and-unique-passphrase',
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Password changed',
+          schema: messageSchema,
+          example: messageExample('Password changed. Other devices were signed out.'),
+        },
+      },
       handler: c.changePassword,
     },
   ];

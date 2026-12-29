@@ -5,7 +5,11 @@ import { messageSchema } from '../auth/auth.dto.js';
 import { deviceSchema } from './profile.dto.js';
 import { createProfileController } from './profile.controller.js';
 import type { ProfileService } from './profile.service.js';
-import { installationParamsSchema, registerDeviceBodySchema, updateProfileBodySchema } from './profile.validation.js';
+import {
+  installationParamsSchema,
+  registerDeviceBodySchema,
+  updateProfileBodySchema,
+} from './profile.validation.js';
 import { ownProfileSchema } from './user.dto.js';
 
 const exampleProfile = {
@@ -24,7 +28,12 @@ const exampleDevice = {
   installationId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
   platform: 'android',
   appVersion: '1.0.0',
-  permissions: { notifications: 'granted', criticalAlerts: 'denied', location: 'when_in_use', batteryOptimized: true },
+  permissions: {
+    notifications: 'granted',
+    criticalAlerts: 'denied',
+    location: 'when_in_use',
+    batteryOptimized: true,
+  },
   isActive: true,
   lastSeenAt: '2026-12-29T10:15:00.000Z',
 };
@@ -37,10 +46,13 @@ export function profileRoutes(profile: ProfileService): RouteSpec[] {
       path: '/me',
       operationId: 'getMyProfile',
       summary: 'Get my profile',
-      description: 'The signed-in user’s own profile. Works while a forced password change is pending, so the app can detect it (`mustChangePassword`).',
+      description:
+        'The signed-in user’s own profile. Works while a forced password change is pending, so the app can detect it (`mustChangePassword`).',
       tags: ['Profile'],
       access: { type: 'authenticated', allowPasswordChangePending: true },
-      responses: { 200: { description: 'Profile', schema: ownProfileSchema, example: okBody(exampleProfile) } },
+      responses: {
+        200: { description: 'Profile', schema: ownProfileSchema, example: okBody(exampleProfile) },
+      },
       handler: c.getMe,
     },
     {
@@ -48,11 +60,26 @@ export function profileRoutes(profile: ProfileService): RouteSpec[] {
       path: '/me',
       operationId: 'updateMyProfile',
       summary: 'Update my profile',
-      description: 'Changes display name, language or home area. Phone and e-mail cannot be changed here: they are login/recovery identifiers and will require verification.',
+      description:
+        'Changes display name, language or home area. Phone and e-mail cannot be changed here: they are login/recovery identifiers and will require verification.',
       tags: ['Profile'],
       access: { type: 'authenticated' },
-      request: { body: updateProfileBodySchema, bodyExamples: { rename: { summary: 'Change name and language', value: { displayName: 'Sita G.', language: 'en' } } } },
-      responses: { 200: { description: 'Updated profile', schema: ownProfileSchema, example: okBody({ ...exampleProfile, displayName: 'Sita G.', language: 'en' }) } },
+      request: {
+        body: updateProfileBodySchema,
+        bodyExamples: {
+          rename: {
+            summary: 'Change name and language',
+            value: { displayName: 'Sita G.', language: 'en' },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Updated profile',
+          schema: ownProfileSchema,
+          example: okBody({ ...exampleProfile, displayName: 'Sita G.', language: 'en' }),
+        },
+      },
       handler: c.updateMe,
     },
     {
@@ -63,7 +90,13 @@ export function profileRoutes(profile: ProfileService): RouteSpec[] {
       description: 'FCM tokens are write-only and never returned.',
       tags: ['Profile'],
       access: { type: 'permission', permission: 'device:register' },
-      responses: { 200: { description: 'Devices', schema: z.array(deviceSchema), example: okBody([exampleDevice]) } },
+      responses: {
+        200: {
+          description: 'Devices',
+          schema: z.array(deviceSchema),
+          example: okBody([exampleDevice]),
+        },
+      },
       handler: c.listDevices,
     },
     {
@@ -85,12 +118,19 @@ export function profileRoutes(profile: ProfileService): RouteSpec[] {
               platform: 'android',
               fcmToken: 'fGx0example-token-from-firebase-messaging-sdk:APA91bExample',
               appVersion: '1.0.0',
-              permissions: { notifications: 'granted', criticalAlerts: 'denied', location: 'when_in_use', batteryOptimized: true },
+              permissions: {
+                notifications: 'granted',
+                criticalAlerts: 'denied',
+                location: 'when_in_use',
+                batteryOptimized: true,
+              },
             },
           },
         },
       },
-      responses: { 200: { description: 'Registered', schema: deviceSchema, example: okBody(exampleDevice) } },
+      responses: {
+        200: { description: 'Registered', schema: deviceSchema, example: okBody(exampleDevice) },
+      },
       handler: c.registerDevice,
     },
     {
@@ -102,7 +142,11 @@ export function profileRoutes(profile: ProfileService): RouteSpec[] {
       access: { type: 'permission', permission: 'device:register' },
       request: { params: installationParamsSchema },
       responses: {
-        200: { description: 'Removed', schema: messageSchema, example: okBody({ message: 'Device removed' }) },
+        200: {
+          description: 'Removed',
+          schema: messageSchema,
+          example: okBody({ message: 'Device removed' }),
+        },
         404: { description: '`DEVICE_NOT_FOUND`' },
       },
       handler: c.removeDevice,

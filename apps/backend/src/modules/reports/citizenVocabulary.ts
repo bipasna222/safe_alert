@@ -35,11 +35,20 @@ export const CITIZEN_CASE_STATUS = {
 export type CitizenDisasterStatus = (typeof CITIZEN_DISASTER_STATUS)[DisasterReportStatus];
 export type CitizenCaseStatus = (typeof CITIZEN_CASE_STATUS)[CaseStatus];
 
-export const CITIZEN_DISASTER_STATUSES = [...new Set(Object.values(CITIZEN_DISASTER_STATUS))] as [CitizenDisasterStatus, ...CitizenDisasterStatus[]];
-export const CITIZEN_CASE_STATUSES = [...new Set(Object.values(CITIZEN_CASE_STATUS))] as [CitizenCaseStatus, ...CitizenCaseStatus[]];
+export const CITIZEN_DISASTER_STATUSES = [...new Set(Object.values(CITIZEN_DISASTER_STATUS))] as [
+  CitizenDisasterStatus,
+  ...CitizenDisasterStatus[],
+];
+export const CITIZEN_CASE_STATUSES = [...new Set(Object.values(CITIZEN_CASE_STATUS))] as [
+  CitizenCaseStatus,
+  ...CitizenCaseStatus[],
+];
 
 /** Raw statuses that map to a given citizen-facing status (for filtering "my reports"). */
-export function rawStatusesFor<S extends string>(mapping: Record<S, string>, citizenStatus: string): S[] {
+export function rawStatusesFor<S extends string>(
+  mapping: Record<S, string>,
+  citizenStatus: string,
+): S[] {
   return (Object.keys(mapping) as S[]).filter((raw) => mapping[raw] === citizenStatus);
 }
 
@@ -51,7 +60,8 @@ export const TIMELINE_TEXT = {
   merged: 'Your report was merged with an existing report of the same incident.',
   cancelled: 'You cancelled this report.',
   caseReceived: 'Your report was received and is waiting for a dispatcher.',
-  sosReceived: 'Your SOS was received. Help is being arranged. If you can, call the emergency number.',
+  sosReceived:
+    'Your SOS was received. Help is being arranged. If you can, call the emergency number.',
   responderAssigned: 'A responder has been assigned.',
   responderOnTheWay: 'A responder is on the way.',
   responderOnScene: 'A responder has arrived.',

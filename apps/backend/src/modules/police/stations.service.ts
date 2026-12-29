@@ -8,10 +8,17 @@ import { PoliceCaseModel } from './policeCase.model.js';
 import { PoliceStationModel, type IPoliceStation } from './policeStation.model.js';
 import { getStationScope, includesId } from './scope.js';
 import { toStationDto } from './stations.dto.js';
-import type { createStationBodySchema, listStationsQuerySchema, updateStationBodySchema } from './stations.validation.js';
+import type {
+  createStationBodySchema,
+  listStationsQuerySchema,
+  updateStationBodySchema,
+} from './stations.validation.js';
 
 type Meta = { ip?: string; userAgent?: string; requestId?: string };
-const toPoint = (p: { longitude: number; latitude: number }) => ({ type: 'Point' as const, coordinates: [p.longitude, p.latitude] as [number, number] });
+const toPoint = (p: { longitude: number; latitude: number }) => ({
+  type: 'Point' as const,
+  coordinates: [p.longitude, p.latitude] as [number, number],
+});
 
 export const stationsService = {
   async create(auth: AuthContext, input: z.output<typeof createStationBodySchema>, meta: Meta) {
@@ -40,7 +47,10 @@ export const stationsService = {
     if (query.districtCode) filter.districtCode = query.districtCode;
     if (query.status) filter.status = query.status;
     const page = await paginate(PoliceStationModel, filter, query, { select: { jurisdiction: 0 } });
-    return { items: page.items.map((s) => toStationDto({ ...s, jurisdiction: undefined })), meta: page.meta };
+    return {
+      items: page.items.map((s) => toStationDto({ ...s, jurisdiction: undefined })),
+      meta: page.meta,
+    };
   },
 
   async get(id: string) {
@@ -49,11 +59,19 @@ export const stationsService = {
     return toStationDto(station, { withJurisdiction: true });
   },
 
-  async update(auth: AuthContext, id: string, input: z.output<typeof updateStationBodySchema>, meta: Meta) {
+  async update(
+    auth: AuthContext,
+    id: string,
+    input: z.output<typeof updateStationBodySchema>,
+    meta: Meta,
+  ) {
     const station = await PoliceStationModel.findById(id);
     if (!station) throw new NotFoundError('Station not found', 'STATION_NOT_FOUND');
     // A police admin manages only their own stations; the government admin may manage any.
-    if (auth.role === 'police_admin' && !includesId(await getStationScope(auth.userId), station._id)) {
+    if (
+      auth.role === 'police_admin' &&
+      !includesId(await getStationScope(auth.userId), station._id)
+    ) {
       throw new NotFoundError('Station not found', 'STATION_NOT_FOUND');
     }
     if (input.name !== undefined) station.name = input.name;
@@ -67,7 +85,10 @@ export const stationsService = {
           station: station._id,
           status: trusted({ $nin: ['closed', 'rejected'] }),
         });
-        if (open > 0) throw new ConflictError('The station still has open cases', 'STATION_HAS_OPEN_CASES', { openCases: open });
+        if (open > 0)
+          throw new ConflictError('The station still has open cases', 'STATION_HAS_OPEN_CASES', {
+            openCases: open,
+          });
       }
       station.status = input.status;
     }
@@ -82,4 +103,3 @@ export const stationsService = {
     return toStationDto(station, { withJurisdiction: true });
   },
 };
-

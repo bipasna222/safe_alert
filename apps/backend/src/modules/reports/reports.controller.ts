@@ -20,7 +20,14 @@ function idempotencyKey(req: Request): string | undefined {
   if (raw === undefined) return undefined;
   const parsed = idempotencyKeySchema.safeParse(raw);
   if (!parsed.success) {
-    throw new ValidationError('Invalid Idempotency-Key header', [{ location: 'headers', path: 'Idempotency-Key', message: 'must be 8–100 characters', code: 'invalid_idempotency_key' }]);
+    throw new ValidationError('Invalid Idempotency-Key header', [
+      {
+        location: 'headers',
+        path: 'Idempotency-Key',
+        message: 'must be 8–100 characters',
+        code: 'invalid_idempotency_key',
+      },
+    ]);
   }
   return parsed.data;
 }
@@ -33,36 +40,60 @@ function sendCreated(res: Response, result: { report: unknown; replayed: boolean
 
 export function createReportsController(reports: ReportsService) {
   return {
-    async createDisaster(req: Request, res: Response): Promise<void> {
+    createDisaster: async (req: Request, res: Response): Promise<void> => {
       const body = getValidated<typeof createDisasterReportBodySchema>(req, 'body');
       sendCreated(res, await reports.createDisaster(requireAuth(req), body, idempotencyKey(req)));
     },
-    async createPolice(req: Request, res: Response): Promise<void> {
+    createPolice: async (req: Request, res: Response): Promise<void> => {
       const body = getValidated<typeof createPoliceReportBodySchema>(req, 'body');
       sendCreated(res, await reports.createPolice(requireAuth(req), body, idempotencyKey(req)));
     },
-    async createSos(req: Request, res: Response): Promise<void> {
+    createSos: async (req: Request, res: Response): Promise<void> => {
       const body = getValidated<typeof sosBodySchema>(req, 'body');
       sendCreated(res, await reports.createSos(requireAuth(req), body, idempotencyKey(req)));
     },
-    async listDisaster(req: Request, res: Response): Promise<void> {
-      const page = await reports.listDisaster(requireAuth(req), getValidated<typeof listMyDisasterReportsQuerySchema>(req, 'query'));
+    listDisaster: async (req: Request, res: Response): Promise<void> => {
+      const page = await reports.listDisaster(
+        requireAuth(req),
+        getValidated<typeof listMyDisasterReportsQuerySchema>(req, 'query'),
+      );
       sendSuccess(res, page.items, { meta: page.meta });
     },
-    async listPolice(req: Request, res: Response): Promise<void> {
-      const page = await reports.listPolice(requireAuth(req), getValidated<typeof listMyPoliceReportsQuerySchema>(req, 'query'));
+    listPolice: async (req: Request, res: Response): Promise<void> => {
+      const page = await reports.listPolice(
+        requireAuth(req),
+        getValidated<typeof listMyPoliceReportsQuerySchema>(req, 'query'),
+      );
       sendSuccess(res, page.items, { meta: page.meta });
     },
-    async getDisaster(req: Request, res: Response): Promise<void> {
-      sendSuccess(res, await reports.getDisaster(requireAuth(req), getValidated<typeof idParamsSchema>(req, 'params').id));
+    getDisaster: async (req: Request, res: Response): Promise<void> => {
+      sendSuccess(
+        res,
+        await reports.getDisaster(
+          requireAuth(req),
+          getValidated<typeof idParamsSchema>(req, 'params').id,
+        ),
+      );
     },
-    async getPolice(req: Request, res: Response): Promise<void> {
-      sendSuccess(res, await reports.getPolice(requireAuth(req), getValidated<typeof idParamsSchema>(req, 'params').id));
+    getPolice: async (req: Request, res: Response): Promise<void> => {
+      sendSuccess(
+        res,
+        await reports.getPolice(
+          requireAuth(req),
+          getValidated<typeof idParamsSchema>(req, 'params').id,
+        ),
+      );
     },
-    async cancelDisaster(req: Request, res: Response): Promise<void> {
-      sendSuccess(res, await reports.cancelDisaster(requireAuth(req), getValidated<typeof idParamsSchema>(req, 'params').id));
+    cancelDisaster: async (req: Request, res: Response): Promise<void> => {
+      sendSuccess(
+        res,
+        await reports.cancelDisaster(
+          requireAuth(req),
+          getValidated<typeof idParamsSchema>(req, 'params').id,
+        ),
+      );
     },
-    async respondDisaster(req: Request, res: Response): Promise<void> {
+    respondDisaster: async (req: Request, res: Response): Promise<void> => {
       const { id } = getValidated<typeof idParamsSchema>(req, 'params');
       const body = getValidated<typeof respondBodySchema>(req, 'body');
       sendSuccess(res, await reports.respondDisaster(requireAuth(req), id, body));

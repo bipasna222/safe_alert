@@ -40,19 +40,24 @@ export function healthRoutes(deps: HealthDependencies): RouteSpec[] {
       path: '/health/ready',
       operationId: 'readiness',
       summary: 'Readiness probe',
-      description: 'Checks the database. `503 NOT_READY` means the instance should not receive traffic.',
+      description:
+        'Checks the database. `503 NOT_READY` means the instance should not receive traffic.',
       tags: ['Health'],
       access: { type: 'public' },
       responses: {
         200: {
           description: 'Ready',
-          schema: z.object({ status: z.literal('ready'), checks: z.object({ database: z.literal('up') }) }),
+          schema: z.object({
+            status: z.literal('ready'),
+            checks: z.object({ database: z.literal('up') }),
+          }),
           example: okBody({ status: 'ready', checks: { database: 'up' } }),
         },
         503: { description: '`NOT_READY`: a dependency is down' },
       },
       handler: async (_req, res) => {
-        if (!(await deps.checkDatabase())) throw new ServiceUnavailableError('Database is not reachable', 'NOT_READY');
+        if (!(await deps.checkDatabase()))
+          throw new ServiceUnavailableError('Database is not reachable', 'NOT_READY');
         sendSuccess(res, { status: 'ready', checks: { database: 'up' } });
       },
     },
