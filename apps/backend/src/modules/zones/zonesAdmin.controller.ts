@@ -24,29 +24,79 @@ export function createZonesAdminController(zones: ZonesAdminService) {
       sendSuccess(res, await zones.get(id(req)));
     },
     create: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(res, await zones.create(requireAuth(req), getValidated<typeof createZoneBodySchema>(req, 'body'), clientMeta(req)), { status: 201 });
+      sendSuccess(
+        res,
+        await zones.create(
+          requireAuth(req),
+          getValidated<typeof createZoneBodySchema>(req, 'body'),
+          clientMeta(req),
+        ),
+        { status: 201 },
+      );
     },
     update: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(res, await zones.update(requireAuth(req), id(req), getValidated<typeof updateZoneBodySchema>(req, 'body'), clientMeta(req)));
+      sendSuccess(
+        res,
+        await zones.update(
+          requireAuth(req),
+          id(req),
+          getValidated<typeof updateZoneBodySchema>(req, 'body'),
+          clientMeta(req),
+        ),
+      );
     },
     discard: async (req: Request, res: Response): Promise<void> => {
       await zones.discard(requireAuth(req), id(req), clientMeta(req));
       sendSuccess(res, { message: 'Draft discarded' });
     },
     submit: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(res, await zones.submit(requireAuth(req), id(req), getValidated<typeof submitZoneBodySchema>(req, 'body'), clientMeta(req)));
+      sendSuccess(
+        res,
+        await zones.submit(
+          requireAuth(req),
+          id(req),
+          getValidated<typeof submitZoneBodySchema>(req, 'body'),
+          clientMeta(req),
+        ),
+      );
     },
     returnToDraft: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(res, await zones.returnToDraft(requireAuth(req), id(req), getValidated<typeof returnZoneBodySchema>(req, 'body'), clientMeta(req)));
+      sendSuccess(
+        res,
+        await zones.returnToDraft(
+          requireAuth(req),
+          id(req),
+          getValidated<typeof returnZoneBodySchema>(req, 'body'),
+          clientMeta(req),
+        ),
+      );
     },
     approve: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(res, await zones.approve(requireAuth(req), id(req), getValidated<typeof approveZoneBodySchema>(req, 'body'), clientMeta(req)));
+      sendSuccess(
+        res,
+        await zones.approve(
+          requireAuth(req),
+          id(req),
+          getValidated<typeof approveZoneBodySchema>(req, 'body'),
+          clientMeta(req),
+        ),
+      );
     },
     amend: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(res, await zones.amend(requireAuth(req), id(req), clientMeta(req)), { status: 201 });
+      sendSuccess(res, await zones.amend(requireAuth(req), id(req), clientMeta(req)), {
+        status: 201,
+      });
     },
     lift: async (req: Request, res: Response): Promise<void> => {
-      sendSuccess(res, await zones.lift(requireAuth(req), id(req), getValidated<typeof liftZoneBodySchema>(req, 'body'), clientMeta(req)));
+      sendSuccess(
+        res,
+        await zones.lift(
+          requireAuth(req),
+          id(req),
+          getValidated<typeof liftZoneBodySchema>(req, 'body'),
+          clientMeta(req),
+        ),
+      );
     },
   };
 }

@@ -26,7 +26,14 @@ const exampleProfile = {
   pseudonym: 'Citizen-9F3A1C0B27',
   language: 'ne',
   mustChangePassword: false,
-  permissions: ['report:create', 'report:read_own', 'report:cancel_own', 'location:update_own', 'notification:read_own', 'device:register'],
+  permissions: [
+    'report:create',
+    'report:read_own',
+    'report:cancel_own',
+    'location:update_own',
+    'notification:read_own',
+    'device:register',
+  ],
   createdAt: '2026-12-29T10:15:00.000Z',
 };
 const exampleTokens = {
@@ -37,7 +44,11 @@ const exampleTokens = {
 };
 const messageExample = (message: string) => okBody({ message });
 
-export function authRoutes(auth: AuthService, limiters: RouteLimiters, cookies: CookieSettings): RouteSpec[] {
+export function authRoutes(
+  auth: AuthService,
+  limiters: RouteLimiters,
+  cookies: CookieSettings,
+): RouteSpec[] {
   const c = createAuthController(auth, cookies);
 
   return [

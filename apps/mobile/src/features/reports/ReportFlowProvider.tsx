@@ -18,6 +18,9 @@ interface ReportFlowValue {
   addEvidence: (local: LocalMedia) => void;
   retryEvidence: (localId: string) => void;
   removeEvidence: (localId: string) => void;
+  /** After a successful submit: leaving the flow no longer asks to discard. */
+  allowExit: () => void;
+  isExitAllowed: () => boolean;
 }
 
 const ReportFlowContext = createContext<ReportFlowValue | null>(null);
@@ -36,6 +39,11 @@ export function ReportFlowProvider({ kind, children }: { kind: ReportKind; child
   const uploads = useRef(new Map<string, UploadHandle>());
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  const exitAllowed = useRef(false);
+  const allowExit = useCallback(() => {
+    exitAllowed.current = true;
+  }, []);
+  const isExitAllowed = useCallback(() => exitAllowed.current, []);
 
   useEffect(() => {
     const handles = uploads.current;
@@ -84,7 +92,10 @@ export function ReportFlowProvider({ kind, children }: { kind: ReportKind; child
     dispatch({ type: 'removeEvidence', localId });
   }, []);
 
-  const value = useMemo(() => ({ draft, dispatch, addEvidence, retryEvidence, removeEvidence }), [draft, addEvidence, retryEvidence, removeEvidence]);
+  const value = useMemo(
+    () => ({ draft, dispatch, addEvidence, retryEvidence, removeEvidence, allowExit, isExitAllowed }),
+    [draft, addEvidence, retryEvidence, removeEvidence, allowExit, isExitAllowed],
+  );
   return <ReportFlowContext.Provider value={value}>{children}</ReportFlowContext.Provider>;
 }
 

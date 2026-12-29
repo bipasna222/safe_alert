@@ -153,7 +153,12 @@ export function createGovReportsService(ctx: AppContext) {
       })),
 
     /** `verified` → `resolved`: the incident is over / handled. Tells the reporter. */
-    resolve: (auth: AuthContext, id: string, input: z.output<typeof resolveReportBodySchema>, meta: Meta) =>
+    resolve: (
+      auth: AuthContext,
+      id: string,
+      input: z.output<typeof resolveReportBodySchema>,
+      meta: Meta,
+    ) =>
       transition(auth, id, meta, () => ({
         to: 'resolved',
         apply: (d) => {

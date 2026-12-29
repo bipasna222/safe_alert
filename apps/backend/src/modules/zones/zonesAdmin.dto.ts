@@ -16,10 +16,19 @@ export const zoneAdminSchema = z
     description: z.string().optional(),
     hazardType: z.enum(DISASTER_CATEGORIES),
     severity: z.enum(AREA_SEVERITIES),
-    geometry: z.object({ type: z.enum(['Polygon', 'MultiPolygon']), coordinates: z.array(z.unknown()) }).optional().meta({ description: 'Only when `includeGeometry=true` (and always on the detail endpoint)' }),
+    geometry: z
+      .object({ type: z.enum(['Polygon', 'MultiPolygon']), coordinates: z.array(z.unknown()) })
+      .optional()
+      .meta({
+        description: 'Only when `includeGeometry=true` (and always on the detail endpoint)',
+      }),
     areaKm2: z.number(),
     status: z.enum(AREA_STATUSES),
-    effectiveStatus: z.enum([...AREA_STATUSES, 'expired'] as [string, ...string[]]).meta({ description: '`status`, except an approved zone whose validity ended reads `expired`' }),
+    effectiveStatus: z
+      .enum([...AREA_STATUSES, 'expired'] as [string, ...string[]])
+      .meta({
+        description: '`status`, except an approved zone whose validity ended reads `expired`',
+      }),
     validFrom: isoDate.optional(),
     validUntil: isoDate.optional(),
     draftedBy: person.optional(),
@@ -38,14 +47,22 @@ export const zoneAdminSchema = z
 type People = Map<string, { name: string; role: string }>;
 type ZoneRow = IAffectedArea & { _id: Types.ObjectId };
 
-export function toZoneAdmin(zone: ZoneRow, people: People, now: Date, options: { geometry: boolean }): z.output<typeof zoneAdminSchema> {
+export function toZoneAdmin(
+  zone: ZoneRow,
+  people: People,
+  now: Date,
+  options: { geometry: boolean },
+): z.output<typeof zoneAdminSchema> {
   const who = (id?: Types.ObjectId) => {
     const found = id ? people.get(String(id)) : undefined;
-    return id ? { id: String(id), name: found?.name ?? 'Unknown', role: found?.role ?? '' } : undefined;
+    return id
+      ? { id: String(id), name: found?.name ?? 'Unknown', role: found?.role ?? '' }
+      : undefined;
   };
   const drafted = who(zone.draftedBy);
   const approved = who(zone.approvedBy);
-  const expired = zone.status === 'approved' && zone.validUntil !== undefined && zone.validUntil <= now;
+  const expired =
+    zone.status === 'approved' && zone.validUntil !== undefined && zone.validUntil <= now;
   return {
     id: String(zone._id),
     lineage: String(zone.lineage),

@@ -149,9 +149,27 @@ export function govReportsRoutes(gov: GovReportsService): RouteSpec[] {
       path: '/gov/reports/:id/resolve',
       operationId: 'resolveReport',
       summary: 'Mark the incident as resolved',
-      description: '`verified` → `resolved`: the incident is over or has been handled. The reporter is told. Lifting a danger zone and cancelling its alerts are separate, explicit actions. Audited.',
-      request: { params: idParamsSchema, body: resolveReportBodySchema, bodyExamples: { done: { summary: 'Resolved', value: { note: 'Road reopened; district office confirms.' } } } },
-      responses: { 200: { description: 'Updated report', schema: govReportSchema, example: okBody({ ...example, status: 'resolved' }) }, 404: notFound, 409: badTransition },
+      description:
+        '`verified` → `resolved`: the incident is over or has been handled. The reporter is told. Lifting a danger zone and cancelling its alerts are separate, explicit actions. Audited.',
+      request: {
+        params: idParamsSchema,
+        body: resolveReportBodySchema,
+        bodyExamples: {
+          done: {
+            summary: 'Resolved',
+            value: { note: 'Road reopened; district office confirms.' },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Updated report',
+          schema: govReportSchema,
+          example: okBody({ ...example, status: 'resolved' }),
+        },
+        404: notFound,
+        409: badTransition,
+      },
       handler: c.resolve,
     }),
     action({

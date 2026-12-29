@@ -115,7 +115,8 @@ export const polygonalGeometryInputSchema = z
   .object({ type: z.enum(['Polygon', 'MultiPolygon']), coordinates: z.array(z.unknown()).min(1) })
   .strict()
   .superRefine((value, ctx) => {
-    for (const message of validatePolygonalGeometry(value).errors) ctx.addIssue({ code: 'custom', message });
+    for (const message of validatePolygonalGeometry(value).errors)
+      ctx.addIssue({ code: 'custom', message });
   })
   // Structure was verified just above, so the loose Zod output can be narrowed safely.
   .transform((value) => value as unknown as PolygonalGeometry);

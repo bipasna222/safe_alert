@@ -19,8 +19,9 @@ const stationPoint = z
     if (problem) ctx.addIssue({ code: 'custom', path: ['longitude'], message: problem });
   });
 
-const jurisdictionSchema = polygonalGeometryInputSchema
-  .meta({ description: 'GeoJSON Polygon/MultiPolygon used to route cases to this station' });
+const jurisdictionSchema = polygonalGeometryInputSchema.meta({
+  description: 'GeoJSON Polygon/MultiPolygon used to route cases to this station',
+});
 
 const code = z
   .string()

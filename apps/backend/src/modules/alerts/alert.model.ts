@@ -43,7 +43,12 @@ export interface IAlert {
   expiresAt: Date;
   /** The root alert this update/cancellation refers to. */
   relatedAlert?: Types.ObjectId;
-  cancellation?: { type: (typeof CANCELLATION_TYPES)[number]; reason: string; by: Types.ObjectId; at: Date };
+  cancellation?: {
+    type: (typeof CANCELLATION_TYPES)[number];
+    reason: string;
+    by: Types.ObjectId;
+    at: Date;
+  };
   /** How many people were notified when this record was issued. */
   audience: { inside: number; outside: number };
   createdAt: Date;
@@ -108,7 +113,8 @@ alertSchema.pre('validate', function () {
   if (this.kind === 'alert' && this.relatedAlert) {
     this.invalidate('relatedAlert', 'an original alert has no related alert');
   }
-  if (this.expiresAt <= this.issuedAt) this.invalidate('expiresAt', 'expiresAt must be after issuedAt');
+  if (this.expiresAt <= this.issuedAt)
+    this.invalidate('expiresAt', 'expiresAt must be after issuedAt');
   if (this.status === 'cancelled' && !this.cancellation) {
     this.invalidate('cancellation', 'a cancelled alert records why');
   }

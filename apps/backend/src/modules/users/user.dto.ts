@@ -25,7 +25,10 @@ export const ownProfileSchema = z
     mustChangePassword: z.boolean(),
     permissions: z
       .array(z.enum(PERMISSIONS))
-      .meta({ description: 'What this role may do; use it to show or hide UI. The server enforces it regardless.' }),
+      .meta({
+        description:
+          'What this role may do; use it to show or hide UI. The server enforces it regardless.',
+      }),
     createdAt: isoDate,
   })
   .meta({ id: 'OwnProfile' });

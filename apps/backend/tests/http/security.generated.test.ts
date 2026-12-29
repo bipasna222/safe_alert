@@ -178,7 +178,9 @@ describe('public routes', () => {
       ].sort(),
     );
     for (const route of publicRoutes) {
-      expect((await call(route)).status, route.path).not.toBe(401);
+      // Public means no ACCESS token is demanded (a refresh call may still say "no refresh token").
+      const res = await call(route);
+      expect(res.body.error?.code, route.path).not.toBe('AUTH_REQUIRED');
     }
   });
 });

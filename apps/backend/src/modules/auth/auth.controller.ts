@@ -40,9 +40,20 @@ export function createAuthController(auth: AuthService, cookies: CookieSettings)
    * on the only endpoint that accepts it keeps cross-site requests from using it (CSRF).
    */
   const setRefreshCookie = (res: Response, token: string) =>
-    res.cookie(REFRESH_COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: cookies.secure, path: '/api/v1/auth', maxAge: cookies.staffRefreshTtlSeconds * 1000 });
+    res.cookie(REFRESH_COOKIE, token, {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: cookies.secure,
+      path: '/api/v1/auth',
+      maxAge: cookies.staffRefreshTtlSeconds * 1000,
+    });
   const clearRefreshCookie = (res: Response) =>
-    res.clearCookie(REFRESH_COOKIE, { httpOnly: true, sameSite: 'strict', secure: cookies.secure, path: '/api/v1/auth' });
+    res.clearCookie(REFRESH_COOKIE, {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: cookies.secure,
+      path: '/api/v1/auth',
+    });
 
   return {
     register: async (req: Request, res: Response): Promise<void> => {
@@ -78,7 +89,8 @@ export function createAuthController(auth: AuthService, cookies: CookieSettings)
         return;
       }
       const fromCookie = readCookie(req, REFRESH_COOKIE);
-      if (!fromCookie) throw new AuthenticationError('Invalid refresh token', 'AUTH_REFRESH_INVALID');
+      if (!fromCookie)
+        throw new AuthenticationError('Invalid refresh token', 'AUTH_REFRESH_INVALID');
       if (req.get(CLIENT_HEADER) !== 'dashboard') {
         throw new ForbiddenError('Missing X-SafeAlert-Client header', 'CLIENT_HEADER_REQUIRED');
       }
