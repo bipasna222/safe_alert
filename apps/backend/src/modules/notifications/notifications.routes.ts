@@ -4,7 +4,7 @@ import { okBody } from '../../openapi/schemas.js';
 import { idParamsSchema } from '../../utils/http.js';
 import { notificationsController as c } from './notifications.controller.js';
 import { notificationSchema } from './notifications.dto.js';
-import { listNotificationsQuerySchema } from './notifications.validation.js';
+import { listNotificationsQuerySchema, receiptBodySchema } from './notifications.validation.js';
 
 const example = {
   id: '6772a1f2c4e1b2a3d4e5f6a1',
@@ -19,6 +19,30 @@ const example = {
 
 export function notificationsRoutes(): RouteSpec[] {
   return [
+    {
+      method: 'post',
+      path: '/notifications/deliveries/:id/receipt',
+      operationId: 'recordPushReceipt',
+      summary: 'Report that a push arrived or was opened (best effort)',
+      description:
+        'The app calls this with the push’s `data.deliveryId`. It feeds the officials’ delivery figures. Receipts are optional and undercount: the OS often shows a push without running any app code. Someone else’s delivery is indistinguishable from a missing one (`404`).',
+      tags: ['Notifications'],
+      access: { type: 'permission', permission: 'notification:read_own' },
+      request: {
+        params: idParamsSchema,
+        body: receiptBodySchema,
+        bodyExamples: { opened: { summary: 'Opened', value: { event: 'opened' } } },
+      },
+      responses: {
+        200: {
+          description: 'Recorded',
+          schema: z.object({ status: z.literal('recorded') }),
+          example: okBody({ status: 'recorded' }),
+        },
+        404: { description: '`NOTIFICATION_NOT_FOUND`' },
+      },
+      handler: c.receipt,
+    },
     {
       method: 'get',
       path: '/notifications',

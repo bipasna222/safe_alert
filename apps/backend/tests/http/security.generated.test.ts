@@ -169,6 +169,10 @@ describe('public routes', () => {
         'get /health/ready',
         'get /zones/active',
         'get /zones/active/:id',
+        // Alerts are public safety information (docs/ARCHITECTURE.md §4 "Public read"); the
+        // public shape carries no officials' names, internal reasons or audience figures.
+        'get /alerts/active',
+        'get /alerts/:id',
         'post /auth/register',
         'post /auth/login',
         'post /auth/staff/login',

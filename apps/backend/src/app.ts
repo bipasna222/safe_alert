@@ -5,7 +5,7 @@ import { pinoHttp } from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 import type { Logger } from 'pino';
 import type { AppConfig } from './config/env.js';
-import { createAppContext, type AppContext } from './context.js';
+import { createAppContext, type AppContext, type ContextOverrides } from './context.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createGlobalRateLimiter } from './middleware/rateLimiter.js';
 import { requestContext } from './middleware/requestContext.js';
@@ -21,6 +21,10 @@ export interface AppDependencies {
   /** Replace the OTP delivery adapter (tests capture codes here). */
   otpSender?: OtpSender;
   now?: () => Date;
+  /** Push/realtime substitutes for tests (see ContextOverrides). */
+  pushSender?: ContextOverrides['pushSender'];
+  realtime?: ContextOverrides['realtime'];
+  autoDispatch?: boolean;
 }
 
 export interface Application {
@@ -38,6 +42,9 @@ export function createApplication(deps: AppDependencies): Application {
   const ctx = createAppContext(config, logger, {
     ...(deps.otpSender ? { otpSender: deps.otpSender } : {}),
     ...(deps.now ? { now: deps.now } : {}),
+    ...(deps.pushSender ? { pushSender: deps.pushSender } : {}),
+    ...(deps.realtime ? { realtime: deps.realtime } : {}),
+    ...(deps.autoDispatch !== undefined ? { autoDispatch: deps.autoDispatch } : {}),
   });
   const registry = buildRegistry(ctx, { checkDatabase: deps.checkDatabase });
 

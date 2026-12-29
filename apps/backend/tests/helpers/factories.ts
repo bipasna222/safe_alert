@@ -22,6 +22,7 @@ export interface TestConfigOverrides {
   rateLimit?: Partial<AppConfig['http']['rateLimit']>;
   auth?: Partial<AppConfig['auth']>;
   docsEnabled?: boolean;
+  push?: Partial<AppConfig['push']>;
 }
 
 export const testConfig = (overrides: TestConfigOverrides = {}): AppConfig => ({
@@ -51,6 +52,12 @@ export const testConfig = (overrides: TestConfigOverrides = {}): AppConfig => ({
     bcryptCost: 4, // fastest legal cost; production requires >= 12
     otpDelivery: 'log',
     ...overrides.auth,
+  },
+  push: {
+    provider: 'disabled',
+    iosCriticalAlertsEntitled: false,
+    maxAttempts: 5,
+    ...overrides.push,
   },
   docsEnabled: overrides.docsEnabled ?? true,
 });

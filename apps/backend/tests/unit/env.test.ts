@@ -30,9 +30,37 @@ describe('loadConfig', () => {
       ...base,
       NODE_ENV: 'production',
       CORS_ORIGINS: 'https://gov.example, https://police.example',
+      PUSH_PROVIDER: 'fcm',
     });
     expect(config.http.corsOrigins).toEqual(['https://gov.example', 'https://police.example']);
     expect(config.mongo.autoIndex).toBe(false);
+  });
+
+  it('makes production choose a push provider explicitly, and validates the Firebase key', () => {
+    const prod = { ...base, NODE_ENV: 'production', CORS_ORIGINS: 'https://gov.example' };
+    expect(() => loadConfig(prod)).toThrow(/PUSH_PROVIDER/);
+    expect(loadConfig({ ...prod, PUSH_PROVIDER: 'disabled' }).push.provider).toBe('disabled');
+    expect(loadConfig({ ...base }).push).toEqual({
+      provider: 'disabled',
+      iosCriticalAlertsEntitled: false,
+      maxAttempts: 5,
+    });
+
+    const key = { project_id: 'safealert-test', client_email: 'fcm@x.iam', private_key: 'PEM' };
+    for (const encoded of [JSON.stringify(key), Buffer.from(JSON.stringify(key)).toString('base64')]) {
+      expect(
+        loadConfig({ ...base, PUSH_PROVIDER: 'fcm', FIREBASE_SERVICE_ACCOUNT_JSON: encoded }).push
+          .serviceAccount,
+      ).toEqual({ projectId: 'safealert-test', clientEmail: 'fcm@x.iam', privateKey: 'PEM' });
+    }
+    expect(() =>
+      loadConfig({ ...base, FIREBASE_SERVICE_ACCOUNT_JSON: '{"project_id":"only"}' }),
+    ).toThrow(/FIREBASE_SERVICE_ACCOUNT_JSON/);
+    expect(() => loadConfig({ ...base, FIREBASE_SERVICE_ACCOUNT_JSON: 'not json' })).toThrow(
+      /FIREBASE_SERVICE_ACCOUNT_JSON/,
+    );
+    // The critical-alert flag must be switched on deliberately (it needs Apple's entitlement).
+    expect(loadConfig({ ...base, IOS_CRITICAL_ALERTS_ENTITLED: 'true' }).push.iosCriticalAlertsEntitled).toBe(true);
   });
 
   it('parses TRUST_PROXY hops and rejects garbage', () => {

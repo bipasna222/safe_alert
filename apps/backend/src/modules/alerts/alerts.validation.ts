@@ -17,6 +17,10 @@ const localized = (max: number, description: string) =>
 const title = localized(120, 'Short headline (lock-screen text: no personal data).');
 const body = localized(500, 'What is happening and what to do.');
 const instructions = localized(1000, 'Optional longer safety instructions.');
+const areaName = localized(
+  150,
+  'The affected district or region in words, e.g. "Melamchi, Sindhupalchok". Shown to everyone, and the main thing people outside the zone read; defaults to the zone title.',
+);
 const confirm = z.boolean().optional().meta({
   description: 'Must be `true` for a **critical** alert (the explicit second confirmation).',
 });
@@ -30,6 +34,7 @@ export const issueAlertBodySchema = z
     title,
     body,
     instructions: instructions.optional(),
+    areaName: areaName.optional(),
     informDistrictCodes: z
       .array(z.string().trim().min(1).max(20))
       .max(50)

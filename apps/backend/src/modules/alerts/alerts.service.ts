@@ -1,19 +1,28 @@
-import { trusted, type QueryFilter, type Types } from 'mongoose';
+import { Types, trusted, type QueryFilter } from 'mongoose';
 import type { z } from 'zod';
 import type { AppContext } from '../../context.js';
 import type { AuthContext } from '../../middleware/authenticate.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../errors/AppError.js';
 import { paginate } from '../../utils/pagination.js';
 import { auditRequest, recordAudit } from '../audit/audit.service.js';
+import { DeviceTokenModel } from '../notifications/deviceToken.model.js';
 import {
   NotificationModel,
   type INotification,
   type NotificationType,
 } from '../notifications/notification.model.js';
+import { emptyPushStats, pushStatsForRecords, sumPushStats } from '../push/push.stats.js';
+import { rooms, type AlertChangedEvent } from '../realtime/realtime.hub.js';
 import { UserLocationModel } from '../users/userLocation.model.js';
 import { UserModel } from '../users/user.model.js';
-import { AffectedAreaModel, type AffectedAreaDocument } from '../zones/affectedArea.model.js';
-import { toAlert, type AlertContext, type AlertDto } from './alerts.dto.js';
+import { AffectedAreaModel, type IAffectedArea } from '../zones/affectedArea.model.js';
+import {
+  toAlert,
+  toPublicAlert,
+  type AlertContext,
+  type AlertDto,
+  type PublicAlertDto,
+} from './alerts.dto.js';
 import {
   AlertModel,
   type AlertDocument,
@@ -30,11 +39,13 @@ import type {
 
 type Meta = { ip?: string; userAgent?: string; requestId?: string };
 type AudienceKind = 'inside_zone' | 'outside_zone';
+type Language = 'ne' | 'en';
 interface Recipient {
   id: Types.ObjectId;
-  language: 'ne' | 'en';
+  language: Language;
   audience: AudienceKind;
 }
+type AlertLean = IAlert & { _id: Types.ObjectId };
 
 /**
  * A device's last reported position counts as "inside the zone" for this long (SRS decision D3,
@@ -43,18 +54,48 @@ interface Recipient {
 export const FRESH_LOCATION_MINUTES = 60;
 const BATCH = 1000;
 const CANCELLATION_VISIBLE_HOURS = 24;
+/** A fan-out still `pending` this long after issue is assumed to have died and is re-run. */
+export const FANOUT_RETRY_AFTER_MS = 60_000;
+const FANOUT_MAX_ATTEMPTS = 5;
+/** Inbox entries outlive their alert by this long, then MongoDB's TTL index removes them. */
+const INBOX_RETENTION_MS = 7 * 24 * 3600_000;
 
 const NOTIFICATION_TYPE: Record<AlertLevel, NotificationType> = {
   critical: 'alert_critical',
   advisory: 'alert_advisory',
   info: 'alert_info',
 };
-const pick = (text: LocalizedText, language: 'ne' | 'en') =>
+const pick = (text: LocalizedText, language: Language) =>
   language === 'ne' && text.ne ? text.ne : text.en;
 const chunk = <T>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
     items.slice(i * size, i * size + size),
   );
+const isDuplicateKey = (error: unknown) => (error as { code?: number }).code === 11000;
+const ignoreDuplicates = (error: unknown) => {
+  // A retried fan-out hits the unique dedupeKey: those people/devices were already done.
+  if (!isDuplicateKey(error) && !(error as { writeErrors?: unknown[] }).writeErrors) throw error;
+};
+
+/**
+ * Wording for people who are NOT inside the zone (informational category): it names the
+ * affected region, states who the alert is for, and neither alarms nor falsely reassures —
+ * someone informed through their home district may in fact be there, so it never says
+ * "you are safe".
+ */
+const INFORMATIONAL: Record<Language, { title: (r: string) => string; body: (h: string, r: string) => string }> = {
+  en: {
+    title: (region) => `Information: ${region}`,
+    body: (headline, region) =>
+      `${headline}. This alert is for people in ${region}. If you are there, open SafeAlert for safety instructions.`,
+  },
+  ne: {
+    title: (region) => `जानकारी: ${region}`,
+    body: (headline, region) =>
+      `${headline}। यो सूचना ${region} मा रहेका मानिसहरूका लागि हो। तपाईं त्यहाँ हुनुहुन्छ भने सुरक्षा निर्देशनका लागि SafeAlert खोल्नुहोस्।`,
+  },
+};
+const UPDATE_PREFIX: Record<Language, string> = { en: 'Update: ', ne: 'अपडेट: ' };
 
 /**
  * Emergency alerts (SRS §7).
@@ -65,10 +106,11 @@ const chunk = <T>(items: T[], size: number): T[][] =>
  *  - INSIDE the polygon (fresh position, citizens only) → `inside_zone` audience; for a critical
  *    alert that is the ONLY audience that receives critical priority;
  *  - everyone else who is informed (home district listed by the official) → `outside_zone`,
- *    ordinary priority.
+ *    ordinary priority and informational wording.
  *
- * Delivery today is an in-app notification per recipient. FCM push is not built yet, so nothing
- * here claims a phone made a sound.
+ * Delivery: one in-app inbox entry per person (the source of truth, always created), plus one
+ * queued push per registered device when push is enabled. The push dispatcher sends them;
+ * Socket.IO tells connected dashboards and apps that something changed.
  */
 export function createAlertsService(ctx: AppContext) {
   const actor = (auth: AuthContext) => ({ id: auth.userId, role: auth.role });
@@ -76,7 +118,7 @@ export function createAlertsService(ctx: AppContext) {
   // -- audience -------------------------------------------------------------------------------
 
   async function citizensIn(ids: Types.ObjectId[]) {
-    const found: { _id: Types.ObjectId; language: 'ne' | 'en' }[] = [];
+    const found: { _id: Types.ObjectId; language: Language }[] = [];
     for (const part of chunk(ids, 5000)) {
       found.push(
         ...(await UserModel.find({ _id: trusted({ $in: part }), role: 'citizen', status: 'active' })
@@ -87,11 +129,11 @@ export function createAlertsService(ctx: AppContext) {
     return found;
   }
 
-  /** Citizens whose fresh position lies inside the zone polygon. */
-  async function insideRecipients(zone: AffectedAreaDocument): Promise<Recipient[]> {
+  /** Citizens whose fresh position lies inside the zone polygon (MongoDB 2dsphere `$geoWithin`). */
+  async function insideRecipients(geometry: IAffectedArea['geometry']): Promise<Recipient[]> {
     const since = new Date(ctx.now().getTime() - FRESH_LOCATION_MINUTES * 60_000);
     const positions = await UserLocationModel.find({
-      location: trusted({ $geoWithin: { $geometry: zone.toObject().geometry } }),
+      location: trusted({ $geoWithin: { $geometry: geometry } }),
       capturedAt: trusted({ $gte: since }),
     })
       .select('user')
@@ -121,16 +163,17 @@ export function createAlertsService(ctx: AppContext) {
       .map((p) => ({ id: p._id, language: p.language, audience: 'outside_zone' as const }));
   }
 
-  async function chainIds(root: AlertDocument): Promise<Types.ObjectId[]> {
-    const rest = await AlertModel.find({ relatedAlert: root._id }).select('_id').lean();
-    return [root._id, ...rest.map((a) => a._id)];
+  async function chainIds(rootId: Types.ObjectId): Promise<Types.ObjectId[]> {
+    const rest = await AlertModel.find({ relatedAlert: rootId }).select('_id').lean();
+    return [rootId, ...rest.map((a) => a._id)];
   }
 
   /** Everyone already told about this alert chain (so updates and the all-clear reach them). */
-  async function priorRecipients(root: AlertDocument): Promise<Recipient[]> {
+  async function priorRecipients(rootId: Types.ObjectId): Promise<Recipient[]> {
     const rows = await NotificationModel.find({
+      channel: 'in_app',
       'related.model': 'Alert',
-      'related.id': trusted({ $in: await chainIds(root) }),
+      'related.id': trusted({ $in: await chainIds(rootId) }),
     })
       .select('user audience')
       .lean();
@@ -142,9 +185,7 @@ export function createAlertsService(ctx: AppContext) {
           row.audience === 'inside_zone' ? 'inside_zone' : 'outside_zone',
         );
     }
-    const citizens = await citizensIn(
-      [...byUser.keys()].map((id) => id as unknown as Types.ObjectId),
-    );
+    const citizens = await citizensIn([...byUser.keys()].map((id) => new Types.ObjectId(id)));
     return citizens.map((c) => ({
       id: c._id,
       language: c.language,
@@ -152,6 +193,7 @@ export function createAlertsService(ctx: AppContext) {
     }));
   }
 
+  /** One entry per person; being inside wins over being informed. */
   const dedupe = (recipients: Recipient[]): Recipient[] => {
     const merged = new Map<string, Recipient>();
     for (const r of recipients) {
@@ -162,47 +204,121 @@ export function createAlertsService(ctx: AppContext) {
     return [...merged.values()];
   };
 
-  async function fanOut(
-    alert: AlertDocument,
-    recipients: Recipient[],
-    type: NotificationType,
-  ): Promise<void> {
+  async function recipientsFor(record: AlertDocument): Promise<Recipient[]> {
+    if (record.kind === 'cancellation') return priorRecipients(record.relatedAlert as Types.ObjectId);
+    const zone = await AffectedAreaModel.findById(record.zone).select('geometry').lean();
+    // The geometry is immutable once approved, so a retried fan-out targets the same polygon.
+    const inside = zone ? await insideRecipients(zone.geometry) : [];
+    if (record.kind === 'update') {
+      return dedupe([...inside, ...(await priorRecipients(record.relatedAlert as Types.ObjectId))]);
+    }
+    const outside = await outsideRecipients(
+      record.informDistrictCodes,
+      new Set(inside.map((r) => String(r.id))),
+    );
+    return [...inside, ...outside];
+  }
+
+  // -- message text ---------------------------------------------------------------------------
+
+  async function regionOf(record: AlertDocument): Promise<LocalizedText> {
+    if (record.areaName) return record.areaName;
+    const zone = await AffectedAreaModel.findById(record.zone).select('title').lean();
+    return { en: zone?.title ?? 'the affected area' };
+  }
+
+  function textFor(record: AlertDocument, region: LocalizedText, r: Recipient) {
+    const headline = pick(record.title, r.language);
+    if (record.kind === 'cancellation') {
+      return { title: headline, body: pick(record.body, r.language) };
+    }
+    const prefix = record.kind === 'update' ? UPDATE_PREFIX[r.language] : '';
+    if (r.audience === 'inside_zone') {
+      return { title: `${prefix}${headline}`, body: pick(record.body, r.language) };
+    }
+    const place = pick(region, r.language);
+    return {
+      title: INFORMATIONAL[r.language].title(place),
+      body: `${prefix}${INFORMATIONAL[r.language].body(headline.replace(/[.।]\s*$/, ''), place)}`,
+    };
+  }
+
+  function priorityFor(record: AlertDocument, audience: AudienceKind): INotification['priority'] {
+    // Critical priority exists ONLY for people inside the polygon (the model enforces it too).
+    if (record.kind === 'cancellation' || audience !== 'inside_zone') return 'normal';
+    return record.level === 'critical' ? 'critical' : record.level === 'advisory' ? 'high' : 'normal';
+  }
+
+  // -- delivery -------------------------------------------------------------------------------
+
+  async function fanOut(record: AlertDocument, recipients: Recipient[]): Promise<void> {
+    const type: NotificationType =
+      record.kind === 'cancellation' ? 'alert_all_clear' : NOTIFICATION_TYPE[record.level];
+    const region = await regionOf(record);
+    const now = ctx.now();
+    const expiresAt = new Date(Math.max(record.expiresAt.getTime(), now.getTime()) + INBOX_RETENTION_MS);
+    const related = { model: 'Alert' as const, id: record._id };
+
     for (const part of chunk(recipients, BATCH)) {
-      const docs: Partial<INotification>[] = part.map((r) => ({
+      const content = new Map(
+        part.map((r) => {
+          const text = textFor(record, region, r);
+          return [
+            String(r.id),
+            {
+              title: text.title.slice(0, 120),
+              body: text.body.slice(0, 500),
+              priority: priorityFor(record, r.audience),
+              audience: r.audience,
+            },
+          ];
+        }),
+      );
+      const inboxKey = (userId: string) => `alert:${String(record._id)}:${userId}`;
+      const inbox: Partial<INotification>[] = part.map((r) => ({
         user: r.id,
         type,
         channel: 'in_app',
-        // Critical priority exists ONLY for people inside the polygon (the model enforces it too).
-        priority:
-          r.audience === 'inside_zone'
-            ? alert.level === 'critical'
-              ? 'critical'
-              : alert.level === 'advisory'
-                ? 'high'
-                : 'normal'
-            : 'normal',
-        audience: r.audience,
-        title: pick(alert.title, r.language).slice(0, 120),
-        body: pick(alert.body, r.language).slice(0, 500),
-        related: { model: 'Alert', id: alert._id },
-        dedupeKey: `alert:${String(alert._id)}:${String(r.id)}`,
+        ...content.get(String(r.id))!,
+        related,
+        dedupeKey: inboxKey(String(r.id)),
         status: 'delivered',
-        deliveredAt: ctx.now(),
-        expiresAt:
-          alert.expiresAt > ctx.now()
-            ? new Date(alert.expiresAt.getTime() + 7 * 24 * 3600_000)
-            : new Date(ctx.now().getTime() + 7 * 24 * 3600_000),
+        deliveredAt: now,
+        expiresAt,
       }));
-      try {
-        await NotificationModel.insertMany(docs, { ordered: false });
-      } catch (error) {
-        // A retried fan-out hits the unique dedupeKey: those users were already notified.
-        if (
-          (error as { code?: number }).code !== 11000 &&
-          !(error as { writeErrors?: unknown[] }).writeErrors
-        )
-          throw error;
-      }
+      await NotificationModel.insertMany(inbox, { ordered: false }).catch(ignoreDuplicates);
+
+      if (!ctx.push.enabled) continue;
+      const userIds = part.map((r) => r.id);
+      const [entries, devices] = await Promise.all([
+        NotificationModel.find({ dedupeKey: trusted({ $in: part.map((r) => inboxKey(String(r.id))) }) })
+          .select('_id user')
+          .lean(),
+        DeviceTokenModel.find({ user: trusted({ $in: userIds }), isActive: true })
+          .select('_id user')
+          .lean(),
+      ]);
+      const entryByUser = new Map(entries.map((e) => [String(e.user), e._id]));
+      const pushes: Partial<INotification>[] = devices.map((device) => {
+        const c = content.get(String(device.user))!;
+        const entry = entryByUser.get(String(device.user));
+        return {
+          user: device.user,
+          device: device._id,
+          type,
+          channel: 'push',
+          ...c,
+          related,
+          ...(entry ? { inboxEntry: entry } : {}),
+          // One push per device per alert record: a retried fan-out cannot send it twice.
+          dedupeKey: `push:${String(record._id)}:${String(device._id)}`,
+          status: 'queued',
+          nextAttemptAt: now,
+          expiresAt,
+        };
+      });
+      if (pushes.length > 0)
+        await NotificationModel.insertMany(pushes, { ordered: false }).catch(ignoreDuplicates);
     }
   }
 
@@ -211,12 +327,60 @@ export function createAlertsService(ctx: AppContext) {
     outside: recipients.filter((r) => r.audience === 'outside_zone').length,
   });
 
+  /**
+   * Works out the audience and queues every notification. Never throws: a failure leaves the
+   * record `pending` and the sweeper retries it, so issuing the alert itself is not lost.
+   */
+  async function runFanout(record: AlertDocument): Promise<void> {
+    record.fanout.attempts += 1;
+    try {
+      const recipients = await recipientsFor(record);
+      await fanOut(record, recipients);
+      record.audience = counts(recipients);
+      record.fanout.status = 'done';
+      record.fanout.completedAt = ctx.now();
+      record.fanout.lastError = undefined;
+    } catch (error) {
+      record.fanout.lastError = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+      ctx.logger.error({ err: error, alertId: String(record._id) }, 'alert fan-out failed; will retry');
+    }
+    await record.save();
+    if (record.fanout.status === 'done') ctx.push.kick();
+  }
+
+  function publish(record: AlertLean, root: AlertLean, kind?: AlertChangedEvent['kind']): void {
+    const status: AlertChangedEvent['status'] =
+      root.status === 'cancelled' ? 'cancelled' : root.expiresAt <= ctx.now() ? 'expired' : 'active';
+    const event: AlertChangedEvent = {
+      alertId: String(root._id),
+      recordId: String(record._id),
+      kind: kind ?? record.kind,
+      level: record.level,
+      status,
+      zoneId: String(root.zone),
+      expiresAt: root.expiresAt.toISOString(),
+    };
+    ctx.realtime.emit('government', rooms.gov, 'alert:changed', event);
+    // Alerts are public information; apps decide locally whether the zone concerns them.
+    ctx.realtime.emit('citizen', rooms.citizens, 'alert:changed', event);
+  }
+
+  /** Stops pushes for this chain that have not gone out yet (the dispatcher re-checks too). */
+  async function dropQueuedPushes(recordIds: Types.ObjectId[], reason: string): Promise<void> {
+    await NotificationModel.updateMany(
+      {
+        channel: 'push',
+        status: 'queued',
+        'related.model': 'Alert',
+        'related.id': trusted({ $in: recordIds }),
+      },
+      { $set: { status: 'dropped', lastError: reason } },
+    );
+  }
+
   // -- helpers --------------------------------------------------------------------------------
 
-  async function alertContext(
-    alerts: (IAlert & { _id: Types.ObjectId })[],
-    withUpdateCounts: boolean,
-  ): Promise<AlertContext> {
+  async function alertContext(alerts: AlertLean[], withUpdateCounts: boolean): Promise<AlertContext> {
     const zoneIds = [...new Set(alerts.map((a) => String(a.zone)))];
     const roots = [...new Set(alerts.map((a) => String(a.relatedAlert ?? a._id)))];
     const personIds = [
@@ -298,40 +462,95 @@ export function createAlertsService(ctx: AppContext) {
       request: auditRequest(meta),
     });
 
+  /** Delivery figures for officials: people reached in-app, and push outcomes. Counts only. */
+  async function deliveryFor(all: AlertLean[]): Promise<NonNullable<AlertDto['delivery']>> {
+    const ids = all.map((a) => a._id);
+    const [people, pushPerRecord, reach] = await Promise.all([
+      NotificationModel.aggregate<{ _id: AudienceKind; total: number; read: number }>([
+        { $match: { channel: 'in_app', 'related.model': 'Alert', 'related.id': { $in: ids } } },
+        {
+          $group: {
+            _id: { user: '$user', audience: '$audience' },
+            read: { $max: { $cond: [{ $ifNull: ['$readAt', false] }, 1, 0] } },
+          },
+        },
+        { $group: { _id: '$_id.audience', total: { $sum: 1 }, read: { $sum: '$read' } } },
+      ]),
+      pushStatsForRecords(ids),
+      // What the devices that were addressed said they can do (honest coverage, §7.9).
+      NotificationModel.aggregate<{ devices: number; denied: number; critical: number; users: number }>([
+        { $match: { channel: 'push', 'related.model': 'Alert', 'related.id': all[0]!._id } },
+        { $lookup: { from: 'devicetokens', localField: 'device', foreignField: '_id', as: 'd' } },
+        { $unwind: '$d' },
+        {
+          $group: {
+            _id: null,
+            devices: { $sum: 1 },
+            users: { $addToSet: '$user' },
+            denied: { $sum: { $cond: [{ $eq: ['$d.permissions.notifications', 'denied'] }, 1, 0] } },
+            critical: { $sum: { $cond: [{ $eq: ['$d.permissions.criticalAlerts', 'granted'] }, 1, 0] } },
+          },
+        },
+        { $project: { devices: 1, denied: 1, critical: 1, users: { $size: '$users' } } },
+      ]),
+    ]);
+    const get = (a: AudienceKind) => people.find((s) => s._id === a);
+    const original = all[0]!;
+    const originalRecipients = original.audience.inside + original.audience.outside;
+    const r = reach[0];
+    return {
+      recipients: (get('inside_zone')?.total ?? 0) + (get('outside_zone')?.total ?? 0),
+      inside: get('inside_zone')?.total ?? 0,
+      outside: get('outside_zone')?.total ?? 0,
+      read: (get('inside_zone')?.read ?? 0) + (get('outside_zone')?.read ?? 0),
+      channels: ctx.push.enabled ? ['in_app', 'push'] : ['in_app'],
+      fanout: original.fanout?.status ?? 'done',
+      push: {
+        enabled: ctx.push.enabled,
+        ...sumPushStats(ids.map((id) => pushPerRecord.get(String(id)) ?? emptyPushStats())),
+        reach: {
+          devices: r?.devices ?? 0,
+          withoutDevice: Math.max(0, originalRecipients - (r?.users ?? 0)),
+          notificationsDenied: r?.denied ?? 0,
+          criticalAlertsGranted: r?.critical ?? 0,
+        },
+      },
+    };
+  }
+
   async function detail(root: AlertDocument): Promise<AlertDto> {
     const history = await AlertModel.find({ relatedAlert: root._id })
       .sort({ issuedAt: 1, _id: 1 })
       .lean();
     const all = [root.toObject(), ...history];
     const context = await alertContext(all, false);
-    const ids = all.map((a) => a._id);
-    const stats = await NotificationModel.aggregate<{
-      _id: AudienceKind;
-      total: number;
-      read: number;
-    }>([
-      { $match: { 'related.model': 'Alert', 'related.id': { $in: ids } } },
-      {
-        $group: {
-          _id: { user: '$user', audience: '$audience' },
-          read: { $max: { $cond: [{ $ifNull: ['$readAt', false] }, 1, 0] } },
-        },
-      },
-      { $group: { _id: '$_id.audience', total: { $sum: 1 }, read: { $sum: '$read' } } },
-    ]);
-    const get = (a: AudienceKind) => stats.find((s) => s._id === a);
     return {
       ...toAlert(root.toObject(), context),
-      delivery: {
-        recipients: (get('inside_zone')?.total ?? 0) + (get('outside_zone')?.total ?? 0),
-        inside: get('inside_zone')?.total ?? 0,
-        outside: get('outside_zone')?.total ?? 0,
-        read: (get('inside_zone')?.read ?? 0) + (get('outside_zone')?.read ?? 0),
-        channel: 'in_app',
-        push: 'not_implemented',
-      },
+      delivery: await deliveryFor(all),
       history: history.map((h) => toAlert(h, context)),
     };
+  }
+
+  /** Root + its records, shaped for the public (no officials' names, reasons or counts). */
+  async function publicView(roots: AlertLean[]): Promise<PublicAlertDto[]> {
+    if (roots.length === 0) return [];
+    const [records, zones] = await Promise.all([
+      AlertModel.find({ relatedAlert: trusted({ $in: roots.map((r) => r._id) }) })
+        .sort({ issuedAt: 1, _id: 1 })
+        .lean(),
+      AffectedAreaModel.find({ _id: trusted({ $in: roots.map((r) => r.zone) }) })
+        .select('title hazardType severity')
+        .lean(),
+    ]);
+    const now = ctx.now();
+    return roots.map((root) =>
+      toPublicAlert(
+        root,
+        records.filter((r) => String(r.relatedAlert) === String(root._id)),
+        zones.find((z) => String(z._id) === String(root.zone)),
+        now,
+      ),
+    );
   }
 
   // -- use-cases ------------------------------------------------------------------------------
@@ -359,7 +578,17 @@ export function createAlertsService(ctx: AppContext) {
       return detail(await loadRoot(id));
     },
 
-    async issue(auth: AuthContext, input: z.output<typeof issueAlertBodySchema>, meta: Meta) {
+    async issue(
+      auth: AuthContext,
+      input: z.output<typeof issueAlertBodySchema>,
+      meta: Meta,
+      idempotencyKey?: string,
+    ): Promise<{ alert: AlertDto; replayed: boolean }> {
+      // A network retry of the same submission returns the alert already issued.
+      if (idempotencyKey) {
+        const existing = await AlertModel.findOne({ issuedBy: auth.userId, idempotencyKey });
+        if (existing) return { alert: await detail(existing), replayed: true };
+      }
       assertConfirmed(input.level, input.confirm);
       const zone = await AffectedAreaModel.findById(input.zoneId);
       if (!zone) throw new NotFoundError('Zone not found', 'ZONE_NOT_FOUND');
@@ -400,37 +629,41 @@ export function createAlertsService(ctx: AppContext) {
       if (duplicate)
         throw new ConflictError('An identical alert was issued a moment ago', 'DUPLICATE_ALERT');
 
-      const alert = await AlertModel.create({
-        kind: 'alert',
-        level: input.level,
-        zone: zone._id,
-        title: input.title,
-        body: input.body,
-        ...(input.instructions ? { instructions: input.instructions } : {}),
-        informDistrictCodes: input.informDistrictCodes,
-        issuedBy: auth.userId,
-        issuedAt: now,
-        expiresAt,
-      });
+      let alert: AlertDocument;
+      try {
+        alert = await AlertModel.create({
+          kind: 'alert',
+          level: input.level,
+          zone: zone._id,
+          title: input.title,
+          body: input.body,
+          ...(input.instructions ? { instructions: input.instructions } : {}),
+          ...(input.areaName ? { areaName: input.areaName } : {}),
+          informDistrictCodes: input.informDistrictCodes,
+          issuedBy: auth.userId,
+          issuedAt: now,
+          expiresAt,
+          ...(idempotencyKey ? { idempotencyKey } : {}),
+        });
+      } catch (error) {
+        // Two identical retries raced: the other one won; return its alert.
+        if (isDuplicateKey(error) && idempotencyKey) {
+          const existing = await AlertModel.findOne({ issuedBy: auth.userId, idempotencyKey });
+          if (existing) return { alert: await detail(existing), replayed: true };
+        }
+        throw error;
+      }
 
-      const inside = await insideRecipients(zone);
-      const outside = await outsideRecipients(
-        input.informDistrictCodes,
-        new Set(inside.map((r) => String(r.id))),
-      );
-      const recipients = [...inside, ...outside];
-      await fanOut(alert, recipients, NOTIFICATION_TYPE[input.level]);
-      alert.audience = counts(recipients);
-      await alert.save();
-
+      await runFanout(alert);
       await audit(
         auth,
         'alert.issue',
         alert,
-        `Issued ${input.level} alert for zone "${zone.title}": ${alert.audience.inside} inside, ${alert.audience.outside} informed`,
+        `Issued ${input.level} alert for zone "${zone.title}": ${alert.audience.inside} inside, ${alert.audience.outside} informed${alert.fanout.status === 'pending' ? ' (delivery pending retry)' : ''}`,
         meta,
       );
-      return detail(alert);
+      publish(alert.toObject(), alert.toObject());
+      return { alert: await detail(alert), replayed: false };
     },
 
     /** Immutable alerts: an update is a NEW linked record that reaches everyone already told, plus anyone newly inside. */
@@ -461,28 +694,29 @@ export function createAlertsService(ctx: AppContext) {
         ...((input.instructions ?? root.instructions)
           ? { instructions: input.instructions ?? root.instructions }
           : {}),
+        ...(root.areaName ? { areaName: root.areaName } : {}),
         informDistrictCodes: root.informDistrictCodes,
         issuedBy: auth.userId,
         issuedAt: now,
         expiresAt: root.expiresAt,
         relatedAlert: root._id,
       });
-      const recipients = dedupe([
-        ...(await insideRecipients(zone)),
-        ...(await priorRecipients(root)),
-      ]);
-      await fanOut(update, recipients, NOTIFICATION_TYPE[level]);
-      update.audience = counts(recipients);
-      await update.save();
+      // Older pushes still waiting would arrive after this one and replace it on the device.
+      await dropQueuedPushes(
+        (await chainIds(root._id)).filter((rid) => !rid.equals(update._id)),
+        'superseded_by_update',
+      );
+      await runFanout(update);
       await audit(
         auth,
         'alert.update',
         update,
         `Updated alert (${Object.keys(input)
           .filter((k) => k !== 'confirm')
-          .join(', ')}); reached ${recipients.length}`,
+          .join(', ')}); reached ${update.audience.inside + update.audience.outside}`,
         meta,
       );
+      publish(update.toObject(), root.toObject());
       return detail(root);
     },
 
@@ -496,20 +730,33 @@ export function createAlertsService(ctx: AppContext) {
       const root = await loadRoot(id);
       assertActive(root);
       const now = ctx.now();
-      const recipients = await priorRecipients(root);
 
       root.status = 'cancelled';
       root.cancellation = { type: input.type, reason: input.reason, by: auth.userId, at: now };
       await root.save();
+      // Anything not yet sent must never go out now.
+      await dropQueuedPushes(await chainIds(root._id), 'alert_cancelled');
 
       const defaults: Record<string, { title: LocalizedText; body: LocalizedText }> = {
         all_clear: {
-          title: { en: `All clear: ${root.title.en}`.slice(0, 120) },
-          body: { en: 'The danger has passed. Thank you for staying safe.' },
+          title: {
+            en: `All clear: ${root.title.en}`.slice(0, 120),
+            ...(root.title.ne ? { ne: `खतरा टरेको छ: ${root.title.ne}`.slice(0, 120) } : {}),
+          },
+          body: {
+            en: 'The danger has passed. Thank you for staying safe.',
+            ne: 'खतरा टरेको छ। सुरक्षित रहनुभएकोमा धन्यवाद।',
+          },
         },
         correction: {
-          title: { en: `Correction: ${root.title.en}`.slice(0, 120) },
-          body: { en: 'The earlier alert was withdrawn. You do not need to take any action.' },
+          title: {
+            en: `Correction: ${root.title.en}`.slice(0, 120),
+            ...(root.title.ne ? { ne: `सच्याइएको: ${root.title.ne}`.slice(0, 120) } : {}),
+          },
+          body: {
+            en: 'The earlier alert was withdrawn. You do not need to take any action.',
+            ne: 'पहिलेको चेतावनी फिर्ता लिइएको छ। तपाईंले केही गर्नुपर्दैन।',
+          },
         },
       };
       const fallback = defaults[input.type] as { title: LocalizedText; body: LocalizedText };
@@ -519,6 +766,7 @@ export function createAlertsService(ctx: AppContext) {
         zone: root.zone,
         title: fallback.title,
         body: input.message ?? fallback.body,
+        ...(root.areaName ? { areaName: root.areaName } : {}),
         informDistrictCodes: root.informDistrictCodes,
         issuedBy: auth.userId,
         issuedAt: now,
@@ -528,21 +776,102 @@ export function createAlertsService(ctx: AppContext) {
         cancellation: { type: input.type, reason: input.reason, by: auth.userId, at: now },
       });
       // Not marked critical: the all-clear is information, whoever receives it.
-      await fanOut(
-        notice,
-        recipients.map((r) => ({ ...r, audience: 'outside_zone' as const })),
-        'alert_all_clear',
-      );
-      notice.audience = counts(recipients);
-      await notice.save();
+      await runFanout(notice);
       await audit(
         auth,
         'alert.cancel',
         root,
-        `Cancelled alert (${input.type}): ${input.reason.slice(0, 200)}; told ${recipients.length}`,
+        `Cancelled alert (${input.type}): ${input.reason.slice(0, 200)}; told ${notice.audience.inside + notice.audience.outside}`,
         meta,
       );
+      publish(notice.toObject(), root.toObject());
       return detail(root);
+    },
+
+    // -- citizen-facing (public) ---------------------------------------------------------------
+
+    /** Alerts in force now. Apps use this as the in-app fallback when a push did not arrive. */
+    async publicActive(): Promise<PublicAlertDto[]> {
+      const roots = await AlertModel.find({
+        kind: 'alert',
+        status: 'issued',
+        expiresAt: trusted({ $gt: ctx.now() }),
+      })
+        .sort({ issuedAt: -1 })
+        .limit(100)
+        .lean();
+      const order = { critical: 0, advisory: 1, info: 2 } as const;
+      return (await publicView(roots)).sort((a, b) => order[a.level] - order[b.level]);
+    },
+
+    /** One alert by the id of its original or of any of its updates/cancellation. */
+    async publicGet(id: string): Promise<PublicAlertDto> {
+      const record = await AlertModel.findById(id).select('relatedAlert').lean();
+      const root = record
+        ? await AlertModel.findOne({ _id: record.relatedAlert ?? record._id, kind: 'alert' }).lean()
+        : null;
+      if (!root) throw new NotFoundError('Alert not found', 'ALERT_NOT_FOUND');
+      return (await publicView([root]))[0]!;
+    },
+
+    // -- background work -----------------------------------------------------------------------
+
+    /**
+     * Run periodically (see jobs/scheduler.ts):
+     *  1. re-runs fan-outs that died half-way;
+     *  2. processes expiry: marks the alert, stops pushes not yet sent, tells dashboards/apps.
+     * Expiry sends no push: an "alert expired" notification would be noise; apps drop expired
+     * alerts themselves (every push carries `expiresAt`, and FCM's TTL stops late delivery).
+     */
+    async sweep(): Promise<{ fanoutsRetried: number; expired: number }> {
+      const now = ctx.now();
+      let fanoutsRetried = 0;
+      const stuck = await AlertModel.find({
+        'fanout.status': 'pending',
+        issuedAt: trusted({ $lte: new Date(now.getTime() - FANOUT_RETRY_AFTER_MS) }),
+        'fanout.attempts': trusted({ $lt: FANOUT_MAX_ATTEMPTS }),
+      })
+        .sort({ issuedAt: 1 })
+        .limit(20);
+      for (const record of stuck) {
+        const root = record.relatedAlert ? await AlertModel.findById(record.relatedAlert).select('status expiresAt').lean() : record;
+        const stillLive = record.kind === 'cancellation' || (root && root.status === 'issued' && root.expiresAt > now);
+        if (!stillLive) {
+          record.fanout.status = 'done';
+          record.fanout.lastError = 'skipped: alert no longer active';
+          await record.save();
+          continue;
+        }
+        await runFanout(record);
+        fanoutsRetried += 1;
+      }
+
+      let expired = 0;
+      const due = await AlertModel.find({
+        kind: 'alert',
+        status: 'issued',
+        expiredAt: trusted({ $exists: false }),
+        expiresAt: trusted({ $lte: now }),
+      })
+        .limit(200)
+        .lean();
+      for (const root of due) {
+        // Claim the expiry so that only one instance processes it.
+        const claimed = await AlertModel.updateOne(
+          { _id: root._id, expiredAt: trusted({ $exists: false }) },
+          { $set: { expiredAt: now } },
+        );
+        if (claimed.modifiedCount !== 1) continue;
+        expired += 1;
+        await dropQueuedPushes(await chainIds(root._id), 'alert_expired');
+        await recordAudit({
+          action: 'alert.expire',
+          target: { type: 'Alert', id: root._id },
+          summary: `Alert expired at ${root.expiresAt.toISOString()}`,
+        });
+        publish(root, root, 'expired');
+      }
+      return { fanoutsRetried, expired };
     },
   };
 }

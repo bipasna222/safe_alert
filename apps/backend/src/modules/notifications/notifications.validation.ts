@@ -13,3 +13,12 @@ export const listNotificationsQuerySchema = paginationQuerySchema(NOTIFICATION_S
     type: z.enum(NOTIFICATION_TYPES).optional(),
   })
   .strict();
+
+export const receiptBodySchema = z
+  .object({
+    event: z.enum(['received', 'opened']).meta({
+      description:
+        '`received`: the app got the push (foreground, or a background handler ran). `opened`: the person tapped it or saw it in the app.',
+    }),
+  })
+  .strict();

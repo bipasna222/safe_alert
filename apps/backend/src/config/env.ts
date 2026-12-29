@@ -13,6 +13,34 @@ const csv = (value: string | undefined): string[] =>
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
 
+export interface ServiceAccount {
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+}
+
+/** Accepts the raw JSON key file or its base64 encoding (easier to store in some secret stores). */
+export function parseServiceAccount(value: string): ServiceAccount | null {
+  const trimmed = value.trim();
+  const text = trimmed.startsWith('{') ? trimmed : Buffer.from(trimmed, 'base64').toString('utf8');
+  try {
+    const json = JSON.parse(text) as Record<string, unknown>;
+    const { project_id: projectId, client_email: clientEmail, private_key: privateKey } = json;
+    if (
+      typeof projectId !== 'string' ||
+      typeof clientEmail !== 'string' ||
+      typeof privateKey !== 'string' ||
+      !projectId ||
+      !clientEmail ||
+      !privateKey
+    )
+      return null;
+    return { projectId, clientEmail, privateKey };
+  } catch {
+    return null;
+  }
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -90,6 +118,30 @@ const envSchema = z
      * wired in (decision D2), so password reset is unavailable in that mode.
      */
     OTP_DELIVERY: z.enum(['log', 'disabled']).optional(),
+    /**
+     * Push delivery. `fcm` sends through Firebase Cloud Messaging; `disabled` keeps alerts
+     * in-app only (inbox, active-alerts API and Socket.IO still work). Production must choose
+     * explicitly, so a missing variable never silently turns push off.
+     */
+    PUSH_PROVIDER: z.enum(['fcm', 'disabled']).optional(),
+    /**
+     * Firebase service-account key: the JSON itself or its base64 encoding. When unset with
+     * PUSH_PROVIDER=fcm, Google Application Default Credentials are used
+     * (GOOGLE_APPLICATION_CREDENTIALS or the hosting platform's identity).
+     */
+    FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+    /**
+     * Set to true ONLY once Apple has granted the Critical Alerts entitlement to the iOS app
+     * and the shipped build carries it. Until then iOS alerts use Time Sensitive delivery,
+     * which does not sound in silent mode.
+     */
+    IOS_CRITICAL_ALERTS_ENTITLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    /** Attempts per push before it is given up (transient FCM errors are retried with backoff). */
+    PUSH_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
+
     /** Serve Swagger UI at /api/docs and the spec at /api/v1/openapi.json. */
     DOCS_ENABLED: z
       .enum(['true', 'false'])
@@ -110,6 +162,23 @@ const envSchema = z
         path: ['OTP_DELIVERY'],
         message: 'OTP_DELIVERY=log would write reset codes to the logs; not allowed in production',
       });
+    }
+    if (env.NODE_ENV === 'production' && env.PUSH_PROVIDER === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PUSH_PROVIDER'],
+        message: 'PUSH_PROVIDER must be set in production ("fcm", or "disabled" deliberately)',
+      });
+    }
+    if (env.FIREBASE_SERVICE_ACCOUNT_JSON !== undefined) {
+      if (parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON) === null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['FIREBASE_SERVICE_ACCOUNT_JSON'],
+          message:
+            'FIREBASE_SERVICE_ACCOUNT_JSON must be a service-account JSON (or its base64) with project_id, client_email and private_key',
+        });
+      }
     }
     if (env.NODE_ENV === 'production' && csv(env.CORS_ORIGINS).length === 0) {
       ctx.addIssue({
@@ -139,6 +208,13 @@ export interface AppConfig {
     refreshTtlStaffSeconds: number;
     bcryptCost: number;
     otpDelivery: 'log' | 'disabled';
+  };
+  push: {
+    provider: 'fcm' | 'disabled';
+    /** Parsed service account; undefined → Application Default Credentials. */
+    serviceAccount?: ServiceAccount;
+    iosCriticalAlertsEntitled: boolean;
+    maxAttempts: number;
   };
   docsEnabled: boolean;
 }
@@ -186,6 +262,14 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       refreshTtlStaffSeconds: env.REFRESH_TTL_STAFF_SECONDS,
       bcryptCost: env.BCRYPT_COST,
       otpDelivery: env.OTP_DELIVERY ?? (env.NODE_ENV === 'production' ? 'disabled' : 'log'),
+    },
+    push: {
+      provider: env.PUSH_PROVIDER ?? 'disabled',
+      ...(env.FIREBASE_SERVICE_ACCOUNT_JSON
+        ? { serviceAccount: parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON) as ServiceAccount }
+        : {}),
+      iosCriticalAlertsEntitled: env.IOS_CRITICAL_ALERTS_ENTITLED,
+      maxAttempts: env.PUSH_MAX_ATTEMPTS,
     },
     docsEnabled: env.DOCS_ENABLED ?? env.NODE_ENV !== 'production',
   };

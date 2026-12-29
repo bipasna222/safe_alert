@@ -1,8 +1,9 @@
-import type { RouteSpec } from '../../openapi/registry.js';
+import { z } from 'zod';
+import type { HeaderDoc, RouteSpec } from '../../openapi/registry.js';
 import { okBody } from '../../openapi/schemas.js';
 import { idParamsSchema } from '../../utils/http.js';
 import { createAlertsController } from './alerts.controller.js';
-import { alertSchema } from './alerts.dto.js';
+import { alertSchema, publicAlertSchema } from './alerts.dto.js';
 import type { AlertsService } from './alerts.service.js';
 import {
   cancelAlertBodySchema,
@@ -37,8 +38,21 @@ const detail = {
     inside: 1240,
     outside: 5310,
     read: 880,
-    channel: 'in_app',
-    push: 'not_implemented',
+    channels: ['in_app', 'push'],
+    fanout: 'done',
+    push: {
+      enabled: true,
+      messages: 7020,
+      queued: 0,
+      sending: 0,
+      sent: 6390,
+      delivered: 2210,
+      opened: 830,
+      failed: 41,
+      dropped: 589,
+      reasons: { token_invalid: 412, alert_cancelled: 177, 'messaging/server-unavailable': 41 },
+      reach: { devices: 6810, withoutDevice: 210, notificationsDenied: 380, criticalAlertsGranted: 1904 },
+    },
   },
   history: [
     {
@@ -51,6 +65,34 @@ const detail = {
   ],
 };
 const T = ['Alerts'];
+const idempotencyHeader: HeaderDoc = {
+  name: 'Idempotency-Key',
+  description:
+    'A random id the dashboard generates once per "Send" and re-sends if it retries after a network failure. A retry returns the alert already issued (`200` + `Idempotent-Replayed: true`) instead of alerting people twice.',
+  example: '5b0f3c1e-8f0a-4b8e-9d55-2a1c6e7f0b14',
+};
+const publicExample = {
+  id: record.id,
+  level: 'critical',
+  status: 'active',
+  zone: record.zone,
+  areaName: { en: 'Bagmati riverside, wards 4–6, Kathmandu' },
+  title: { en: 'Flood warning', ne: 'बाढी चेतावनी' },
+  body: { en: 'The bridge is closed; use the north road.' },
+  instructions: { en: '1. Move to the 2nd floor or higher. 2. Do not cross flowing water.' },
+  issuedAt: record.issuedAt,
+  updatedAt: '2026-12-29T11:05:00.000Z',
+  expiresAt: record.expiresAt,
+  updates: [
+    {
+      id: '6772a1f2c4e1b2a3d4e5fa02',
+      level: 'critical',
+      title: { en: 'Flood warning', ne: 'बाढी चेतावनी' },
+      body: { en: 'The bridge is closed; use the north road.' },
+      issuedAt: '2026-12-29T11:05:00.000Z',
+    },
+  ],
+};
 const notFound = { description: '`ALERT_NOT_FOUND`' };
 
 /**
@@ -63,6 +105,40 @@ export function alertsRoutes(alerts: AlertsService): RouteSpec[] {
   const read = { type: 'permission', permission: 'alert:read' } as const;
   const issue = { type: 'permission', permission: 'alert:issue' } as const;
   return [
+    {
+      method: 'get',
+      path: '/alerts/active',
+      operationId: 'listActiveAlerts',
+      summary: 'Alerts in force now (public)',
+      description:
+        'The in-app fallback for push: the app calls this when it opens or resumes and compares each alert’s zone (`GET /zones/active/:id`) with the device’s position on the device itself, so the server never learns where the person is. Current wording only; no officials’ names, reasons or audience figures. Critical first.',
+      tags: T,
+      access: { type: 'public' },
+      responses: {
+        200: {
+          description: 'Active alerts',
+          schema: z.array(publicAlertSchema),
+          example: okBody([publicExample]),
+        },
+      },
+      handler: c.publicActive,
+    },
+    {
+      method: 'get',
+      path: '/alerts/:id',
+      operationId: 'getPublicAlert',
+      summary: 'One alert as the public sees it (public)',
+      description:
+        'Accepts the id of the original alert or of any update/cancellation (push `data.alertId` or `data.recordId`). Also returns cancelled and expired alerts, so a phone can show “all clear” or “expired” for a notification it already received.',
+      tags: T,
+      access: { type: 'public' },
+      request: { params: idParamsSchema },
+      responses: {
+        200: { description: 'The alert', schema: publicAlertSchema, example: okBody(publicExample) },
+        404: notFound,
+      },
+      handler: c.publicGet,
+    },
     {
       method: 'get',
       path: '/gov/alerts',
@@ -110,10 +186,11 @@ export function alertsRoutes(alerts: AlertsService): RouteSpec[] {
       operationId: 'issueAlert',
       summary: 'Issue an emergency alert for an approved hazard zone',
       description:
-        'Government Admin only. The zone must be **approved and currently valid**; drafts, pending, lifted and expired zones are refused. Audience: citizens whose fresh position (≤ 60 min) is **inside** the zone polygon (`inside_zone`; critical alerts reach them at critical priority) and, if you list `informDistrictCodes`, citizens living there who are outside it (`outside_zone`, ordinary priority). A **critical** alert requires `confirm: true`. Delivery is an in-app notification; FCM push is not built yet. Audited.',
+        'Government Admin only. The zone must be **approved and currently valid**; drafts, pending, lifted and expired zones are refused. Audience: citizens whose fresh position (≤ 60 min) is **inside** the zone polygon (`inside_zone`; critical alerts reach them at critical priority) and, if you list `informDistrictCodes`, citizens living there who are outside it (`outside_zone`, ordinary priority, informational wording that names `areaName`). A **critical** alert requires `confirm: true`. Each recipient gets an in-app inbox entry; each of their registered devices gets an FCM push (queued, retried on transient errors). Send an `Idempotency-Key` so a retried request cannot alert people twice. Audited.',
       tags: T,
       access: issue,
       request: {
+        headers: [idempotencyHeader],
         body: issueAlertBodySchema,
         bodyExamples: {
           critical: {
@@ -139,6 +216,7 @@ export function alertsRoutes(alerts: AlertsService): RouteSpec[] {
         },
       },
       responses: {
+        200: { description: 'Idempotent replay: this `Idempotency-Key` already issued an alert, which is returned', schema: alertSchema, example: okBody(detail) },
         201: { description: 'Issued', schema: alertSchema, example: okBody(detail) },
         400: { description: '`VALIDATION_FAILED` (incl. `CONFIRMATION_REQUIRED` for critical)' },
         409: { description: '`ZONE_NOT_APPROVED`, `ZONE_NOT_ACTIVE`, `DUPLICATE_ALERT`' },

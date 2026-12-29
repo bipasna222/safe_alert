@@ -13,6 +13,11 @@ import { jsonTransformPlugin } from '../common/plugins.js';
  *   - `update`       — revised wording/level, same zone, `relatedAlert` = the original;
  *   - `cancellation` — an all-clear or a correction, `relatedAlert` = the original.
  * Only the root alert's `status` changes (to `cancelled`).
+ *
+ * Fan-out (working out who is told and queueing their notifications) runs right after the
+ * record is created. `fanout.status` stays `pending` until it has completed, so if the process
+ * dies half-way the expiry/retry sweeper runs it again; per-recipient dedupe keys make the
+ * re-run harmless.
  */
 
 export const ALERT_KINDS = ['alert', 'update', 'cancellation'] as const;
@@ -21,6 +26,7 @@ export const ALERT_LEVELS = ['critical', 'advisory', 'info'] as const;
 export type AlertLevel = (typeof ALERT_LEVELS)[number];
 export const ALERT_STATUSES = ['issued', 'cancelled'] as const;
 export const CANCELLATION_TYPES = ['all_clear', 'correction'] as const;
+export const FANOUT_STATUSES = ['pending', 'done'] as const;
 
 export interface LocalizedText {
   en: string;
@@ -36,6 +42,8 @@ export interface IAlert {
   title: LocalizedText;
   body: LocalizedText;
   instructions?: LocalizedText;
+  /** Human description of the affected district/region, e.g. "Melamchi, Sindhupalchok". */
+  areaName?: LocalizedText;
   /** Citizens living in these districts who are NOT inside the zone get an informational notice. */
   informDistrictCodes: string[];
   issuedBy: Types.ObjectId;
@@ -51,6 +59,11 @@ export interface IAlert {
   };
   /** How many people were notified when this record was issued. */
   audience: { inside: number; outside: number };
+  fanout: { status: (typeof FANOUT_STATUSES)[number]; attempts: number; lastError?: string; completedAt?: Date };
+  /** Set by the expiry sweeper once the expiry has been processed (root alerts only). */
+  expiredAt?: Date;
+  /** Client-supplied key: a retried issue request returns this alert instead of a duplicate. */
+  idempotencyKey?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -76,6 +89,7 @@ const alertSchema = new Schema<IAlert>(
     title: { type: text(true, 120), required: true },
     body: { type: text(true, 500), required: true },
     instructions: { type: text(false, 1000), default: undefined },
+    areaName: { type: text(false, 150), default: undefined },
     informDistrictCodes: { type: [{ type: String, trim: true, maxlength: 20 }], default: [] },
     issuedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
     issuedAt: { type: Date, required: true, default: Date.now, immutable: true },
@@ -97,6 +111,14 @@ const alertSchema = new Schema<IAlert>(
       inside: { type: Number, default: 0, min: 0 },
       outside: { type: Number, default: 0, min: 0 },
     },
+    fanout: {
+      status: { type: String, enum: FANOUT_STATUSES, default: 'pending' },
+      attempts: { type: Number, default: 0, min: 0 },
+      lastError: { type: String, trim: true, maxlength: 300 },
+      completedAt: Date,
+    },
+    expiredAt: Date,
+    idempotencyKey: { type: String, trim: true, maxlength: 100 },
   },
   { timestamps: true },
 );
@@ -105,6 +127,12 @@ alertSchema.index({ kind: 1, issuedAt: -1 });
 alertSchema.index({ zone: 1, kind: 1, status: 1 });
 alertSchema.index({ relatedAlert: 1, issuedAt: 1 });
 alertSchema.index({ status: 1, expiresAt: 1 });
+alertSchema.index({ 'fanout.status': 1, issuedAt: 1 }); // fan-out retry sweeper
+alertSchema.index({ kind: 1, status: 1, expiredAt: 1, expiresAt: 1 }); // expiry sweeper
+alertSchema.index(
+  { issuedBy: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
+);
 
 alertSchema.pre('validate', function () {
   if (this.kind !== 'alert' && !this.relatedAlert) {

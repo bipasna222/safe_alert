@@ -5,6 +5,12 @@ import { jsonTransformPlugin } from '../common/plugins.js';
  * A notification addressed to one user: both the in-app inbox entry and the delivery record
  * for push/socket/SMS attempts.
  *
+ * Push delivery rows (`channel: 'push'`) are one per (alert record, device) and double as a
+ * durable send queue: `queued` → `sending` (claimed by one dispatcher) → `sent`, or back to
+ * `queued` with `nextAttemptAt` after a transient error, or `failed`/`dropped` for good.
+ * `delivered`/`openedAt` come from best-effort receipts sent by the app; FCM itself does not
+ * report per-message delivery to the sender, so `sent` means "accepted by FCM", not "shown".
+ *
  * Alert audiences (SRS §7): `audience` records whether the recipient was inside an approved
  * zone (`inside_zone` → critical priority) or merely informed (`outside_zone` → normal
  * priority). It is stored so officials can later see delivery coverage as counts, and so a
@@ -35,7 +41,15 @@ export const ALERT_NOTIFICATION_TYPES: readonly NotificationType[] = [
 export const NOTIFICATION_CHANNELS = ['push', 'socket', 'in_app', 'sms'] as const;
 export const NOTIFICATION_PRIORITIES = ['critical', 'high', 'normal'] as const;
 export const NOTIFICATION_AUDIENCES = ['inside_zone', 'outside_zone', 'not_applicable'] as const;
-export const DELIVERY_STATUSES = ['queued', 'sent', 'delivered', 'failed', 'dropped'] as const;
+export const DELIVERY_STATUSES = [
+  'queued',
+  'sending',
+  'sent',
+  'delivered',
+  'failed',
+  'dropped',
+] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 export const RELATED_MODELS = [
   'DisasterReport',
   'PoliceCase',
@@ -61,6 +75,17 @@ export interface INotification {
   sentAt?: Date;
   deliveredAt?: Date;
   readAt?: Date;
+  /** Push rows: the inbox entry this push announces (sent to the app so it can mark it read). */
+  inboxEntry?: Types.ObjectId;
+  /** Push rows: earliest time of the next attempt after a transient failure. */
+  nextAttemptAt?: Date;
+  /** Push rows: the dispatcher run that claimed the row, and until when the claim holds. */
+  claimToken?: string;
+  claimedUntil?: Date;
+  /** Push rows: FCM message id once accepted. */
+  providerMessageId?: string;
+  /** Push rows: the app reported that the person opened the notification. */
+  openedAt?: Date;
   /** Optional automatic cleanup time (MongoDB TTL index). */
   expiresAt?: Date;
   createdAt: Date;
@@ -97,6 +122,12 @@ const notificationSchema = new Schema<INotification>(
     sentAt: Date,
     deliveredAt: Date,
     readAt: Date,
+    inboxEntry: { type: Schema.Types.ObjectId, ref: 'Notification' },
+    nextAttemptAt: Date,
+    claimToken: { type: String, maxlength: 64 },
+    claimedUntil: Date,
+    providerMessageId: { type: String, trim: true, maxlength: 300 },
+    openedAt: Date,
     expiresAt: Date,
   },
   { timestamps: true },
@@ -109,6 +140,12 @@ notificationSchema.index(
   { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } },
 );
 notificationSchema.index({ status: 1, createdAt: 1 }); // retry sweeper for queued/failed
+// Push queue pick-up: due rows, critical first ('critical' < 'high' < 'normal' sorts correctly).
+notificationSchema.index(
+  { channel: 1, status: 1, priority: 1, nextAttemptAt: 1 },
+  { partialFilterExpression: { channel: 'push' } },
+);
+notificationSchema.index({ claimToken: 1 }, { sparse: true });
 notificationSchema.index({ 'related.model': 1, 'related.id': 1, audience: 1, status: 1 }); // delivery stats per zone/alert
 notificationSchema.index(
   { expiresAt: 1 },

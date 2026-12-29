@@ -66,8 +66,9 @@ describe('issuing an alert', () => {
       inside: 1,
       outside: 2,
       read: 0,
-      channel: 'in_app',
-      push: 'not_implemented',
+      channels: ['in_app'], // this harness runs with PUSH_PROVIDER=disabled
+      fanout: 'done',
+      push: { enabled: false, messages: 0 },
     });
 
     expect(await notice(inside)).toMatchObject({
@@ -312,7 +313,11 @@ describe('updating and cancelling', () => {
       .lean();
     expect(notes.map((n) => n.type)).toEqual(['alert_critical', 'alert_all_clear']);
     expect(notes[1]?.priority).toBe('normal'); // the all-clear is information, not an alarm
-    expect(notes[1]?.title).toMatch(/^All clear/);
+    // The default all-clear is bilingual; this citizen uses Nepali (the default language).
+    expect(notes[1]?.title).toBe('खतरा टरेको छ: बाढी चेतावनी');
+    expect(
+      (await AlertModel.findOne({ kind: 'cancellation', relatedAlert: root }))?.title.en,
+    ).toMatch(/^All clear: Flood warning/);
 
     expect(
       (await h.as(admin).post(`/gov/alerts/${root}/update`, { body: { en: 'Too late to update' } }))
