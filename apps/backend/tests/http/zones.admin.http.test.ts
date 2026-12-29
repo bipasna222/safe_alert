@@ -175,11 +175,9 @@ describe('approval — four-eyes', () => {
     const id = (await h.as(verifier).post('/gov/zones', body())).body.data.id as string;
     await h.as(verifier).post(`/gov/zones/${id}/submit`, { validUntil: inHours(24) });
     expect((await h.as(admin).post(`/gov/zones/${id}/return`, { comment: 'no' })).status).toBe(400);
-    const back = await h
-      .as(admin)
-      .post(`/gov/zones/${id}/return`, {
-        comment: 'The boundary cuts through the river; extend 500 m east.',
-      });
+    const back = await h.as(admin).post(`/gov/zones/${id}/return`, {
+      comment: 'The boundary cuts through the river; extend 500 m east.',
+    });
     expect(back.body.data).toMatchObject({
       status: 'draft',
       returnComment: 'The boundary cuts through the river; extend 500 m east.',

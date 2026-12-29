@@ -13,13 +13,11 @@ const h = createHarness();
 const location = { longitude: 85.324, latitude: 27.7172, accuracyMeters: 12 };
 const report = async (citizen: TestUser) =>
   (
-    await h
-      .as(citizen)
-      .post('/reports/disaster', {
-        category: 'flood',
-        description: 'River is overflowing.',
-        location,
-      })
+    await h.as(citizen).post('/reports/disaster', {
+      category: 'flood',
+      description: 'River is overflowing.',
+      location,
+    })
   ).body.data.id as string;
 
 describe('permissions in the profile', () => {
@@ -120,14 +118,12 @@ describe('GET /gov/stats', () => {
         ],
       },
     });
-    await h
-      .as(admin)
-      .post('/gov/alerts', {
-        zoneId,
-        level: 'info',
-        title: { en: 'FYI' },
-        body: { en: 'Heavy rain is expected.' },
-      });
+    await h.as(admin).post('/gov/alerts', {
+      zoneId,
+      level: 'info',
+      title: { en: 'FYI' },
+      body: { en: 'Heavy rain is expected.' },
+    });
 
     const stats = (await h.as(admin).get('/gov/stats')).body.data;
     expect(stats.reports).toMatchObject({
@@ -201,13 +197,11 @@ describe('sharing my location (alert targeting)', () => {
 
 describe('dashboard session cookie (refresh token never visible to scripts)', () => {
   const login = (staff: TestUser, transport?: string) =>
-    h.api
-      .post('/api/v1/auth/staff/login')
-      .send({
-        email: staff.identifier,
-        password: PASSWORD,
-        ...(transport ? { refreshTransport: transport } : {}),
-      });
+    h.api.post('/api/v1/auth/staff/login').send({
+      email: staff.identifier,
+      password: PASSWORD,
+      ...(transport ? { refreshTransport: transport } : {}),
+    });
   const cookieOf = (res: { headers: Record<string, unknown> }) =>
     ((res.headers['set-cookie'] as string[] | undefined) ?? []).find((c) =>
       c.startsWith('safealert_refresh='),

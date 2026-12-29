@@ -74,7 +74,13 @@ export function PickerScreen({ navigation }: Props) {
         </View>
       </View>
 
-      <IncidentMapPicker initial={initial} reporter={draft.reporterFix} onChange={setCenter} target={target} />
+      <IncidentMapPicker
+        initial={initial}
+        reporter={draft.reporterFix}
+        onChange={setCenter}
+        target={target}
+        zoom={draft.incident || draft.reporterFix ? 'street' : 'city'}
+      />
 
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.panelColumn}>

@@ -11,15 +11,13 @@ export async function approvedZone(
   approver: TestUser,
   overrides: Record<string, unknown> = {},
 ) {
-  const created = await h
-    .as(drafter)
-    .post('/gov/zones', {
-      title: 'Bagmati flood zone',
-      hazardType: 'flood',
-      severity: 'high',
-      geometry: polygon(),
-      ...overrides,
-    });
+  const created = await h.as(drafter).post('/gov/zones', {
+    title: 'Bagmati flood zone',
+    hazardType: 'flood',
+    severity: 'high',
+    geometry: polygon(),
+    ...overrides,
+  });
   if (created.status !== 201)
     throw new Error(`zone create failed: ${JSON.stringify(created.body)}`);
   const id = created.body.data.id as string;

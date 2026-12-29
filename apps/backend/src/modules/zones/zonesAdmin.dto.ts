@@ -24,11 +24,9 @@ export const zoneAdminSchema = z
       }),
     areaKm2: z.number(),
     status: z.enum(AREA_STATUSES),
-    effectiveStatus: z
-      .enum([...AREA_STATUSES, 'expired'] as [string, ...string[]])
-      .meta({
-        description: '`status`, except an approved zone whose validity ended reads `expired`',
-      }),
+    effectiveStatus: z.enum([...AREA_STATUSES, 'expired'] as [string, ...string[]]).meta({
+      description: '`status`, except an approved zone whose validity ended reads `expired`',
+    }),
     validFrom: isoDate.optional(),
     validUntil: isoDate.optional(),
     draftedBy: person.optional(),

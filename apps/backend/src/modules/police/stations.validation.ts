@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  checkPointCoordinates,
-  validatePolygonalGeometry,
-  type PolygonalGeometry,
-} from '../../utils/geo.js';
+import { checkPointCoordinates } from '../../utils/geo.js';
 import { paginationQuerySchema } from '../../utils/pagination.js';
 import { polygonalGeometryInputSchema } from '../../utils/validation.js';
 import { STATION_STATUSES } from './policeStation.model.js';

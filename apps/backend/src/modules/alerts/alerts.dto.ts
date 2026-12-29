@@ -13,11 +13,9 @@ const alertRecordSchema = z
     id: objectId,
     kind: z.enum(ALERT_KINDS),
     level: z.enum(ALERT_LEVELS),
-    status: z
-      .enum(['active', 'cancelled', 'expired'])
-      .meta({
-        description: 'Of the ORIGINAL alert; updates and cancellations mirror their original',
-      }),
+    status: z.enum(['active', 'cancelled', 'expired']).meta({
+      description: 'Of the ORIGINAL alert; updates and cancellations mirror their original',
+    }),
     zone: z.object({
       id: objectId,
       title: z.string(),
@@ -35,12 +33,10 @@ const alertRecordSchema = z
     cancellation: z
       .object({ type: z.enum(CANCELLATION_TYPES), reason: z.string(), by: person, at: isoDate })
       .optional(),
-    audience: z
-      .object({ inside: z.number().int(), outside: z.number().int() })
-      .meta({
-        description:
-          'How many people were notified when this record was issued — counts only, never identities',
-      }),
+    audience: z.object({ inside: z.number().int(), outside: z.number().int() }).meta({
+      description:
+        'How many people were notified when this record was issued — counts only, never identities',
+    }),
     updates: z
       .number()
       .int()

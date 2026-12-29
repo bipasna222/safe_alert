@@ -48,16 +48,10 @@ export const staffLoginBodySchema = z
 
 export const refreshBodySchema = z
   .object({
-    refreshToken: z
-      .string()
-      .trim()
-      .min(20)
-      .max(200)
-      .optional()
-      .meta({
-        description:
-          'Omit to use the HttpOnly cookie set at sign-in (then the `X-SafeAlert-Client: dashboard` header is required).',
-      }),
+    refreshToken: z.string().trim().min(20).max(200).optional().meta({
+      description:
+        'Omit to use the HttpOnly cookie set at sign-in (then the `X-SafeAlert-Client: dashboard` header is required).',
+    }),
   })
   .strict();
 

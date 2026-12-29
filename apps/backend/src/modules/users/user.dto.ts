@@ -23,12 +23,10 @@ export const ownProfileSchema = z
       .object({ districtCode: z.string().optional(), municipalityCode: z.string().optional() })
       .optional(),
     mustChangePassword: z.boolean(),
-    permissions: z
-      .array(z.enum(PERMISSIONS))
-      .meta({
-        description:
-          'What this role may do; use it to show or hide UI. The server enforces it regardless.',
-      }),
+    permissions: z.array(z.enum(PERMISSIONS)).meta({
+      description:
+        'What this role may do; use it to show or hide UI. The server enforces it regardless.',
+    }),
     createdAt: isoDate,
   })
   .meta({ id: 'OwnProfile' });

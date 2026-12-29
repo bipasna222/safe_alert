@@ -105,15 +105,13 @@ describe('issuing an alert', () => {
     const { verifier, admin, approver, zoneId } = await setup();
     const make = async (extra: Record<string, unknown> = {}) =>
       (
-        await h
-          .as(verifier)
-          .post('/gov/zones', {
-            title: 'Another zone',
-            hazardType: 'flood',
-            severity: 'low',
-            geometry: polygon(85.4, 27.8),
-            ...extra,
-          })
+        await h.as(verifier).post('/gov/zones', {
+          title: 'Another zone',
+          hazardType: 'flood',
+          severity: 'low',
+          geometry: polygon(85.4, 27.8),
+          ...extra,
+        })
       ).body.data.id as string;
 
     const draft = await make();
@@ -251,11 +249,9 @@ describe('updating and cancelling', () => {
     const latecomer = await citizenAt(INSIDE);
     const originalBody = (await AlertModel.findById(root))?.body.en;
 
-    const res = await h
-      .as(admin)
-      .post(`/gov/alerts/${root}/update`, {
-        body: { en: 'The bridge is closed; use the north road.' },
-      });
+    const res = await h.as(admin).post(`/gov/alerts/${root}/update`, {
+      body: { en: 'The bridge is closed; use the north road.' },
+    });
     expect(res.status).toBe(200);
     expect(res.body.data.history).toHaveLength(1);
     expect(res.body.data.history[0]).toMatchObject({
@@ -300,12 +296,10 @@ describe('updating and cancelling', () => {
       (await h.as(admin).post(`/gov/alerts/${root}/cancel`, { type: 'all_clear', reason: 'no' }))
         .status,
     ).toBe(400);
-    const res = await h
-      .as(admin)
-      .post(`/gov/alerts/${root}/cancel`, {
-        type: 'all_clear',
-        reason: 'Water levels have receded below the danger mark.',
-      });
+    const res = await h.as(admin).post(`/gov/alerts/${root}/cancel`, {
+      type: 'all_clear',
+      reason: 'Water levels have receded below the danger mark.',
+    });
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({
       status: 'cancelled',
@@ -346,13 +340,11 @@ describe('updating and cancelling', () => {
       details: { activeAlerts: 1 },
     });
 
-    const done = await h
-      .as(admin)
-      .post(`/gov/alerts/${root}/cancel`, {
-        type: 'correction',
-        reason: 'Issued for the wrong river.',
-        message: { en: 'Please disregard the earlier alert.' },
-      });
+    const done = await h.as(admin).post(`/gov/alerts/${root}/cancel`, {
+      type: 'correction',
+      reason: 'Issued for the wrong river.',
+      message: { en: 'Please disregard the earlier alert.' },
+    });
     expect(done.body.data.history.at(-1).body.en).toBe('Please disregard the earlier alert.');
     expect(
       (

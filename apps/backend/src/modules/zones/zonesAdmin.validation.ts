@@ -15,13 +15,9 @@ const fields = {
   hazardType: z.enum(DISASTER_CATEGORIES),
   severity: z.enum(AREA_SEVERITIES),
   geometry,
-  evidenceReportIds: z
-    .array(objectIdString)
-    .max(100)
-    .optional()
-    .meta({
-      description: 'Reports shown to the approver as context. They never influence the geometry.',
-    }),
+  evidenceReportIds: z.array(objectIdString).max(100).optional().meta({
+    description: 'Reports shown to the approver as context. They never influence the geometry.',
+  }),
 };
 
 export const createZoneBodySchema = z.object(fields).strict();
@@ -40,12 +36,10 @@ export const updateZoneBodySchema = z
 export const submitZoneBodySchema = z
   .object({
     validFrom: z.coerce.date().optional().meta({ description: 'Defaults to now' }),
-    validUntil: z.coerce
-      .date()
-      .meta({
-        description: 'Mandatory: every danger zone expires',
-        example: '2026-12-31T06:00:00.000Z',
-      }),
+    validUntil: z.coerce.date().meta({
+      description: 'Mandatory: every danger zone expires',
+      example: '2026-12-31T06:00:00.000Z',
+    }),
   })
   .strict();
 export const approveZoneBodySchema = z

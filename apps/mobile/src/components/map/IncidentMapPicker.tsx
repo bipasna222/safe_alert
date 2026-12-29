@@ -16,16 +16,19 @@ export interface IncidentMapPickerProps {
   onChange: (point: LatLng) => void;
   /** Bump to move the camera programmatically (recentre / nudge). */
   target?: { point: LatLng; seq: number } | null;
+  /** `city` when nothing is known yet, so the person can find their area first. */
+  zoom?: 'street' | 'city';
 }
 
 const DELTA = 0.005; // ≈ 500 m across: street level
+const CITY_DELTA = 0.12;
 
 /**
  * Fixed centre pin: the person moves the MAP, the pin stays put. That is easier to aim with a
  * finger than dragging a marker (the finger hides the marker) and works identically on both
  * platforms.
  */
-export function IncidentMapPicker({ initial, reporter, onChange, target }: IncidentMapPickerProps) {
+export function IncidentMapPicker({ initial, reporter, onChange, target, zoom = 'street' }: IncidentMapPickerProps) {
   const t = useT();
   const map = useRef<MapView>(null);
   const [center, setCenter] = useState<LatLng>(initial);
@@ -47,7 +50,7 @@ export function IncidentMapPicker({ initial, reporter, onChange, target }: Incid
         ref={map}
         testID="incident-map"
         style={StyleSheet.absoluteFill}
-        initialRegion={{ ...initial, latitudeDelta: DELTA, longitudeDelta: DELTA }}
+        initialRegion={{ ...initial, latitudeDelta: zoom === 'city' ? CITY_DELTA : DELTA, longitudeDelta: zoom === 'city' ? CITY_DELTA : DELTA }}
         onRegionChangeComplete={handleRegion}
         showsUserLocation={false}
         showsMyLocationButton={false}

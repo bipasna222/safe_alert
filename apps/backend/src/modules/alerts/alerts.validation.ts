@@ -17,12 +17,9 @@ const localized = (max: number, description: string) =>
 const title = localized(120, 'Short headline (lock-screen text: no personal data).');
 const body = localized(500, 'What is happening and what to do.');
 const instructions = localized(1000, 'Optional longer safety instructions.');
-const confirm = z
-  .boolean()
-  .optional()
-  .meta({
-    description: 'Must be `true` for a **critical** alert (the explicit second confirmation).',
-  });
+const confirm = z.boolean().optional().meta({
+  description: 'Must be `true` for a **critical** alert (the explicit second confirmation).',
+});
 
 export const issueAlertBodySchema = z
   .object({
@@ -70,21 +67,14 @@ export const updateAlertBodySchema = z
 
 export const cancelAlertBodySchema = z
   .object({
-    type: z
-      .enum(CANCELLATION_TYPES)
-      .meta({
-        description:
-          '`all_clear`: the danger has passed. `correction`: the alert was wrong or sent in error.',
-      }),
-    reason: z
-      .string()
-      .trim()
-      .min(5)
-      .max(500)
-      .meta({
-        description: 'Internal; recorded in the audit log',
-        example: 'Water levels have receded below the danger mark.',
-      }),
+    type: z.enum(CANCELLATION_TYPES).meta({
+      description:
+        '`all_clear`: the danger has passed. `correction`: the alert was wrong or sent in error.',
+    }),
+    reason: z.string().trim().min(5).max(500).meta({
+      description: 'Internal; recorded in the audit log',
+      example: 'Water levels have receded below the danger mark.',
+    }),
     message: localized(
       500,
       'What recipients are told (optional; a clear default is used).',
