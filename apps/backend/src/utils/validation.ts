@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { checkPointCoordinates } from './geo.js';
+import { checkPointCoordinates, validatePolygonalGeometry, type PolygonalGeometry } from './geo.js';
 import { E164_PATTERN, normalizePhone } from './phone.js';
 import { LOCATION_SOURCES } from '../modules/reports/disasterReport.model.js';
 import {
@@ -105,3 +105,17 @@ export function identifierFilter(identifier: string): { email: string } | { phon
     ? { email: trimmed.toLowerCase() }
     : { phone: normalizePhone(trimmed) };
 }
+
+/**
+ * A Polygon/MultiPolygon supplied by an official (station jurisdiction, hazard zone). Every
+ * structural problem is reported at once: open rings, self-intersections, positions outside
+ * Nepal, too many vertices, holes outside their ring. The result is typed `PolygonalGeometry`.
+ */
+export const polygonalGeometryInputSchema = z
+  .object({ type: z.enum(['Polygon', 'MultiPolygon']), coordinates: z.array(z.unknown()).min(1) })
+  .strict()
+  .superRefine((value, ctx) => {
+    for (const message of validatePolygonalGeometry(value).errors) ctx.addIssue({ code: 'custom', message });
+  })
+  // Structure was verified just above, so the loose Zod output can be narrowed safely.
+  .transform((value) => value as unknown as PolygonalGeometry);

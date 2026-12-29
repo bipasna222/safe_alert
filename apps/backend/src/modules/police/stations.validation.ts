@@ -5,6 +5,7 @@ import {
   type PolygonalGeometry,
 } from '../../utils/geo.js';
 import { paginationQuerySchema } from '../../utils/pagination.js';
+import { polygonalGeometryInputSchema } from '../../utils/validation.js';
 import { STATION_STATUSES } from './policeStation.model.js';
 
 const stationPoint = z
@@ -18,15 +19,7 @@ const stationPoint = z
     if (problem) ctx.addIssue({ code: 'custom', path: ['longitude'], message: problem });
   });
 
-const jurisdictionSchema = z
-  .object({ type: z.enum(['Polygon', 'MultiPolygon']), coordinates: z.array(z.unknown()).min(1) })
-  .strict()
-  .superRefine((value, ctx) => {
-    const result = validatePolygonalGeometry(value);
-    for (const message of result.errors) ctx.addIssue({ code: 'custom', message });
-  })
-  // Structure was verified just above, so the loose Zod output can be narrowed safely.
-  .transform((value) => value as unknown as PolygonalGeometry)
+const jurisdictionSchema = polygonalGeometryInputSchema
   .meta({ description: 'GeoJSON Polygon/MultiPolygon used to route cases to this station' });
 
 const code = z

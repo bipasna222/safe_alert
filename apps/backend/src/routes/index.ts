@@ -18,6 +18,8 @@ import { createLocationService } from '../modules/users/location.service.js';
 import { locationRoutes } from '../modules/users/location.routes.js';
 import { createProfileService } from '../modules/users/profile.service.js';
 import { profileRoutes } from '../modules/users/profile.routes.js';
+import { createZonesAdminService } from '../modules/zones/zonesAdmin.service.js';
+import { zonesAdminRoutes } from '../modules/zones/zonesAdmin.routes.js';
 import { zonesRoutes } from '../modules/zones/zones.routes.js';
 import { RouteRegistry } from '../openapi/registry.js';
 
@@ -45,6 +47,7 @@ export function buildRegistry(ctx: AppContext, deps: HealthDependencies): RouteR
   registry.addAll(locationRoutes(createLocationService(ctx)));
   registry.addAll(notificationsRoutes());
   registry.addAll(zonesRoutes());
+  registry.addAll(zonesAdminRoutes(createZonesAdminService(ctx)));
 
   return registry;
 }
