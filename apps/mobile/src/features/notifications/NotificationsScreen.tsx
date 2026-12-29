@@ -95,7 +95,7 @@ export function NotificationsScreen({ navigation }: Props) {
             <Banner tone="warning" message={t(errorMessageKey(list.error))} action={{ label: t('common.retry'), onPress: () => void list.fetchNextPage() }} />
           ) : list.hasNextPage ? (
             <Button label={t('reports.loadMore')} variant="ghost" onPress={() => void list.fetchNextPage()} />
-          ) : null
+          ) : undefined
         }
       />
     </Screen>

@@ -1,4 +1,4 @@
-import { forwardRef, useState } from 'react';
+import { forwardRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useT } from '@/i18n';
 import { MIN_TOUCH, radius, spacing, typography, useTheme } from '@/theme';
@@ -16,7 +16,10 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   showCounter?: boolean;
 }
 
-export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField(
+/** The handle a `ref` on TextField receives (focus, blur, clear). */
+export type TextFieldHandle = ComponentRef<typeof TextInput>;
+
+export const TextField = forwardRef<TextFieldHandle, TextFieldProps>(function TextField(
   { label, error, hint, optional, secureToggle, showCounter, multiline, maxLength, value, testID, onFocus, onBlur, secureTextEntry, ...inputProps },
   ref,
 ) {

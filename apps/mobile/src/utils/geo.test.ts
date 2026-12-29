@@ -23,9 +23,10 @@ describe('geo', () => {
   });
 
   it('formats distances and coordinates', () => {
-    expect(formatDistance(42.4)).toBe('42 m');
+    // Rounded to 10 m: finer precision would overstate what GPS can tell.
+    expect(formatDistance(42.4)).toBe('40 m');
     expect(formatDistance(1530)).toBe('1.5 km');
-    expect(formatCoordinates({ latitude: 27.717245, longitude: 85.323961 })).toContain('27.71725');
+    expect(formatCoordinates({ latitude: 27.717248, longitude: 85.323961 })).toBe('27.71725, 85.32396');
   });
 
   it('classifies device fixes: coarse permission or poor accuracy means "network"', () => {

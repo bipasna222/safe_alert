@@ -1,9 +1,10 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useRef, useState } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { apiFieldErrors, errorMessageKey, isApiError } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppText, Banner, Button, Screen, TextField } from '@/components';
+import type { TextFieldHandle } from '@/components/TextField';
 import { LIMITS } from '@/config/limits';
 import { translateMessage, useForm } from '@/hooks/useForm';
 import { useI18n } from '@/i18n';
@@ -19,10 +20,10 @@ export function RegisterScreen({ navigation }: Props) {
   const { register } = useAuth();
   const form = useForm({ displayName: '', phone: '', email: '', password: '', confirmPassword: '' });
   const [busy, setBusy] = useState(false);
-  const phoneRef = useRef<TextInput>(null);
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const phoneRef = useRef<TextFieldHandle>(null);
+  const emailRef = useRef<TextFieldHandle>(null);
+  const passwordRef = useRef<TextFieldHandle>(null);
+  const confirmRef = useRef<TextFieldHandle>(null);
 
   const submit = async () => {
     const result = validate(registerSchema, form.values);

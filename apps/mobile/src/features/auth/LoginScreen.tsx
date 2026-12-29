@@ -1,9 +1,10 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { errorMessageKey } from '@/api/errors';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppText, Banner, Button, EmergencyCallCard, Screen, TextField } from '@/components';
+import type { TextFieldHandle } from '@/components/TextField';
 import { translateMessage, useForm } from '@/hooks/useForm';
 import { useT } from '@/i18n';
 import type { RootStackParamList } from '@/navigation/types';
@@ -18,7 +19,7 @@ export function LoginScreen({ navigation }: Props) {
   const { signIn, notice, clearNotice } = useAuth();
   const form = useForm({ identifier: '', password: '' });
   const [busy, setBusy] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextFieldHandle>(null);
 
   // The "session ended" notice is shown once, then forgotten.
   useEffect(() => () => clearNotice(), [clearNotice]);

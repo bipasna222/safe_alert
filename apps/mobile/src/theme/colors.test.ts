@@ -37,6 +37,7 @@ const TEXT_PAIRS: [keyof Palette, keyof Palette][] = [
 const UI_PAIRS: [keyof Palette, keyof Palette][] = [
   ['border', 'surface'],
   ['border', 'background'],
+  ['border', 'surfaceMuted'],
   ['focus', 'surface'],
 ];
 

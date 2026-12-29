@@ -35,7 +35,7 @@ export const lightPalette: Palette = {
   background: '#F4F6F9',
   surface: '#FFFFFF',
   surfaceMuted: '#EAEFF5',
-  border: '#8A97A8',
+  border: '#788699',
   text: '#101828',
   textMuted: '#475467',
   primary: '#0B5CAD',

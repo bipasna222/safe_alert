@@ -32,6 +32,7 @@ describe('forms', () => {
       phone: 'errors.phoneInvalid',
       email: 'errors.emailInvalid',
       password: 'errors.passwordShort',
+      confirmPassword: 'errors.passwordMismatch',
     });
   });
 

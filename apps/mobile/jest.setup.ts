@@ -9,12 +9,12 @@ jest.mock('@react-native-async-storage/async-storage', () => mockAsyncStorage);
 
 jest.mock('@react-native-community/netinfo', () => {
   const state = { isConnected: true, isInternetReachable: true, type: 'wifi', details: null };
-  const listeners = new Set<(s: typeof state) => void>();
+  const listeners = new Set<(mockState: typeof state) => void>();
   return {
     __esModule: true,
     default: {
       fetch: jest.fn(() => Promise.resolve(state)),
-      addEventListener: jest.fn((listener: (s: typeof state) => void) => {
+      addEventListener: jest.fn((listener: (mockState: typeof state) => void) => {
         listeners.add(listener);
         listener(state);
         return () => listeners.delete(listener);
