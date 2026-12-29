@@ -17,6 +17,7 @@ const KEYS = {
   language: 'safealert.language',
   installationId: 'safealert.installationId',
   locationAsked: 'safealert.locationAsked',
+  pushAsked: 'safealert.pushAsked',
 } as const;
 
 const SECURE_OPTIONS: SecureStore.SecureStoreOptions = {
@@ -53,6 +54,10 @@ export const prefs = {
     return (await AsyncStorage.getItem(KEYS.locationAsked)) === '1';
   },
   setAskedLocation: () => AsyncStorage.setItem(KEYS.locationAsked, '1'),
+  async hasAskedPush(): Promise<boolean> {
+    return (await AsyncStorage.getItem(KEYS.pushAsked)) === '1';
+  },
+  setAskedPush: () => AsyncStorage.setItem(KEYS.pushAsked, '1'),
   /** Random per-install id; lets the backend stop pushes to exactly this device on logout. */
   async installationId(): Promise<string> {
     const existing = await AsyncStorage.getItem(KEYS.installationId);

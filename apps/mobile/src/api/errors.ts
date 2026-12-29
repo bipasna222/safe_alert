@@ -16,6 +16,8 @@ export class ApiError extends Error {
 
 /** The request never got an HTTP answer: offline, DNS failure, connection refused, TLS error. */
 export class NetworkError extends Error {
+  /** Brand: keeps the type distinct from a plain `Error` for narrowing. */
+  readonly network = true as const;
   constructor(message = 'Network request failed', options?: { cause?: unknown }) {
     super(message, options);
     this.name = 'NetworkError';

@@ -57,7 +57,8 @@ export function NotificationsScreen({ navigation }: Props) {
     ) : null;
 
   if (list.isPending) return <Screen scroll={false}><LoadingState /></Screen>;
-  if (list.isError) {
+  // A failed *next page* keeps the loaded list on screen; only a failed first load replaces it.
+  if (list.isError && !list.data) {
     return (
       <Screen scroll={false}>
         <ErrorState title={t('notifications.error.title')} error={list.error} onRetry={() => void list.refetch()} testID="notifications-error" />

@@ -2,6 +2,7 @@ import type { ReactNode, ReactElement } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type RefreshControlProps } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { MAX_CONTENT_WIDTH, spacing, useTheme } from '@/theme';
+import { OfflineBanner } from './OfflineBanner';
 
 export interface ScreenProps {
   children: ReactNode;
@@ -36,6 +37,7 @@ export function Screen({ children, scroll = true, footer, edges = ['bottom', 'le
   return (
     <SafeAreaView edges={edges} style={[styles.flex, { backgroundColor: colors.background }]} testID={testID}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <OfflineBanner />
         {body}
         {footer ? (
           <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.surface }]}>

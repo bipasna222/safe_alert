@@ -22,7 +22,8 @@ const firebaseEnabled = hasAndroidFirebase && hasIosFirebase;
 
 const plugins: NonNullable<ExpoConfig['plugins']> = [
   'expo-secure-store',
-  'expo-splash-screen',
+  // Same colour as the in-app splash (src/features/onboarding/SplashScreen.tsx) for a seamless hand-over.
+  ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 160, resizeMode: 'contain', backgroundColor: '#0B3B66' }],
   [
     'expo-location',
     {
@@ -61,8 +62,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
-  newArchEnabled: true,
-  splash: { image: './assets/splash-icon.png', resizeMode: 'contain', backgroundColor: '#0B3B66' },
   ios: {
     bundleIdentifier: 'com.safealert.citizen',
     supportsTablet: true,

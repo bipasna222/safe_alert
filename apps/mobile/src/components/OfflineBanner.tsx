@@ -1,16 +1,14 @@
 import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsOnline } from '@/hooks/useNetwork';
 import { useT } from '@/i18n';
 import { spacing, useTheme } from '@/theme';
 import { AppText } from './AppText';
 import { Icon } from './Icon';
 
-/** App-wide strip shown while the device is offline. */
+/** Strip shown at the top of every screen while the device is offline. */
 export function OfflineBanner() {
   const online = useIsOnline();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const t = useT();
   if (online) return null;
   return (
@@ -18,7 +16,7 @@ export function OfflineBanner() {
       testID="offline-banner"
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      style={[styles.bar, { backgroundColor: colors.warningSoft, paddingTop: insets.top + spacing.xs }]}
+      style={[styles.bar, { backgroundColor: colors.warningSoft }]}
     >
       <Icon name="cloud-offline" size={18} color={colors.onWarningSoft} />
       <View style={styles.flex}>
@@ -34,6 +32,6 @@ export function OfflineBanner() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   flex: { flex: 1 },
 });
