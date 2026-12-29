@@ -8,6 +8,8 @@ import { createGovReportsService } from '../modules/government/govReports.servic
 import { govReportsRoutes } from '../modules/government/govReports.routes.js';
 import { createReportsService } from '../modules/reports/reports.service.js';
 import { reportsRoutes } from '../modules/reports/reports.routes.js';
+import { createCasesService } from '../modules/police/cases.service.js';
+import { casesRoutes } from '../modules/police/cases.routes.js';
 import { stationsRoutes } from '../modules/police/stations.routes.js';
 import { createStaffService } from '../modules/staff/staff.service.js';
 import { staffRoutes } from '../modules/staff/staff.routes.js';
@@ -37,6 +39,7 @@ export function buildRegistry(ctx: AppContext, deps: HealthDependencies): RouteR
   registry.addAll(auditRoutes());
   registry.addAll(reportsRoutes(createReportsService(ctx), limiters));
   registry.addAll(govReportsRoutes(createGovReportsService(ctx)));
+  registry.addAll(casesRoutes(createCasesService(ctx)));
   registry.addAll(notificationsRoutes());
   registry.addAll(zonesRoutes());
 

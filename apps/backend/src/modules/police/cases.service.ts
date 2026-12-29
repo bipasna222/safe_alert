@@ -35,6 +35,11 @@ type Meta = { ip?: string; userAgent?: string; requestId?: string };
 
 const ASSIGNED_CASE_ACK_SECONDS = 5 * 60;
 const FINAL_STATUSES = ['closed', 'rejected'] as const;
+/**
+ * Assignments that give an officer access to a case: the ones they hold or finished. An
+ * officer who declined, was reassigned away, or whose assignment was cancelled loses access.
+ */
+const ACCESS_GRANTING_ASSIGNMENTS = ['assigned', 'acknowledged', 'completed'] as const;
 
 /**
  * Police case workflow (ARCHITECTURE §6.2).
@@ -56,7 +61,7 @@ export function createCasesService(ctx: AppContext) {
     const doc = await PoliceCaseModel.findById(id);
     if (!doc) throw notFound();
     if (auth.role === 'police_officer') {
-      const mine = await AssignmentModel.exists({ case: doc._id, officer: auth.userId });
+      const mine = await AssignmentModel.exists({ case: doc._id, officer: auth.userId, status: trusted({ $in: [...ACCESS_GRANTING_ASSIGNMENTS] }) });
       if (!mine) throw notFound();
     } else if (!includesId(await getStationScope(auth.userId), doc.station)) {
       throw notFound();
@@ -120,7 +125,7 @@ export function createCasesService(ctx: AppContext) {
     async list(auth: AuthContext, query: z.output<typeof listCasesQuerySchema>) {
       const filter: QueryFilter<IPoliceCase> = {};
       if (auth.role === 'police_officer') {
-        const mine = await AssignmentModel.find({ officer: auth.userId }).select('case').lean();
+        const mine = await AssignmentModel.find({ officer: auth.userId, status: trusted({ $in: [...ACCESS_GRANTING_ASSIGNMENTS] }) }).select('case').lean();
         filter._id = trusted({ $in: mine.map((a) => a.case) });
       } else {
         const scope = await getStationScope(auth.userId);
@@ -188,6 +193,7 @@ export function createCasesService(ctx: AppContext) {
       }
 
       if (primary) {
+        const previousStatus = doc.status;
         try {
           doc.status = 'assigned';
           doc.dispatcher = auth.userId;
@@ -198,7 +204,7 @@ export function createCasesService(ctx: AppContext) {
           await AssignmentModel.updateOne({ _id: assignment._id }, { $set: { status: 'cancelled', isActive: false } });
           throw error;
         }
-        await addTimeline({ subjectType: 'PoliceCase', subjectId: doc._id, type: 'status_change', author: actorOf(auth), fromStatus: 'triaged', toStatus: 'assigned', note: TIMELINE_TEXT.responderAssigned, visibility: 'reporter' });
+        await addTimeline({ subjectType: 'PoliceCase', subjectId: doc._id, type: 'status_change', author: actorOf(auth), fromStatus: previousStatus, toStatus: 'assigned', note: TIMELINE_TEXT.responderAssigned, visibility: 'reporter' });
       }
       await addTimeline({ subjectType: 'PoliceCase', subjectId: doc._id, type: 'assignment', author: actorOf(auth), note: `Assigned an officer as ${input.role}`, visibility: 'internal' });
       await notifyUser({
@@ -226,14 +232,15 @@ export function createCasesService(ctx: AppContext) {
       const previousStatus = current.status;
       current.status = 'reassigned';
       await current.save();
-      let replacement: AssignmentDocument;
+      let replacement: AssignmentDocument | undefined;
       try {
         replacement = await AssignmentModel.create({ case: doc._id, officer: input.officerId, station: doc.station, role: 'primary', assignedBy: auth.userId });
         doc.status = 'assigned';
         doc.ackDeadlineAt = new Date(ctx.now().getTime() + ASSIGNED_CASE_ACK_SECONDS * 1000);
         await doc.save();
       } catch (error) {
-        await AssignmentModel.deleteMany({ case: doc._id, officer: input.officerId, status: 'assigned', assignedBy: auth.userId });
+        // Undo exactly what this call did: cancel the new row, reinstate the old one.
+        if (replacement) await AssignmentModel.updateOne({ _id: replacement._id }, { $set: { status: 'cancelled', isActive: false } });
         await AssignmentModel.updateOne({ _id: current._id }, { $set: { status: previousStatus, isActive: true } });
         throw error;
       }

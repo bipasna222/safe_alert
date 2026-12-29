@@ -120,7 +120,19 @@ export function createHarness(overrides: TestConfigOverrides = {}) {
     );
   }
 
-  return { ...application, otp, api, signUp, signIn, defaultStation };
+  /** Authenticated request helpers: `as(user).post('/reports/disaster', body)`. */
+  function as(user: TestUser | undefined) {
+    const withAuth = <T extends request.Test>(test: T): T => (user ? (test.set('Authorization', user.bearer) as T) : test);
+    return {
+      get: (path: string) => withAuth(api.get(`/api/v1${path}`)),
+      post: (path: string, body: object = {}) => withAuth(api.post(`/api/v1${path}`)).send(body),
+      put: (path: string, body: object = {}) => withAuth(api.put(`/api/v1${path}`)).send(body),
+      patch: (path: string, body: object = {}) => withAuth(api.patch(`/api/v1${path}`)).send(body),
+      delete: (path: string) => withAuth(api.delete(`/api/v1${path}`)),
+    };
+  }
+
+  return { ...application, otp, api, as, signUp, signIn, defaultStation };
 }
 
 export type Harness = ReturnType<typeof createHarness>;
