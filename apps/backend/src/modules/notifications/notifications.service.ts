@@ -8,7 +8,10 @@ import {
   type NotificationType,
 } from './notification.model.js';
 import type { z } from 'zod';
-import type { listNotificationsQuerySchema, receiptBodySchema } from './notifications.validation.js';
+import type {
+  listNotificationsQuerySchema,
+  receiptBodySchema,
+} from './notifications.validation.js';
 import type { notificationSchema } from './notifications.dto.js';
 
 /**
@@ -114,7 +117,10 @@ export const notificationsService = {
     if (!row.deliveredAt) set.deliveredAt = now;
     if (input.event === 'opened' && !row.openedAt) set.openedAt = now;
     if (Object.keys(set).length > 0) {
-      await NotificationModel.updateOne({ _id: row._id }, { $set: set, $unset: { claimToken: 1, claimedUntil: 1 } });
+      await NotificationModel.updateOne(
+        { _id: row._id },
+        { $set: set, $unset: { claimToken: 1, claimedUntil: 1 } },
+      );
     }
     if (input.event === 'opened' && row.inboxEntry) {
       await NotificationModel.updateOne(

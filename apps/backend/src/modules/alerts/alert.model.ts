@@ -59,7 +59,12 @@ export interface IAlert {
   };
   /** How many people were notified when this record was issued. */
   audience: { inside: number; outside: number };
-  fanout: { status: (typeof FANOUT_STATUSES)[number]; attempts: number; lastError?: string; completedAt?: Date };
+  fanout: {
+    status: (typeof FANOUT_STATUSES)[number];
+    attempts: number;
+    lastError?: string;
+    completedAt?: Date;
+  };
   /** Set by the expiry sweeper once the expiry has been processed (root alerts only). */
   expiredAt?: Date;
   /** Client-supplied key: a retried issue request returns this alert instead of a duplicate. */

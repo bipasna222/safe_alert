@@ -56,13 +56,16 @@ const TRANSIENT = new Set([
  * on FCM's side, but for the *device* it is final, so it is grouped with dead tokens only when
  * FCM reports it per message.
  */
-export function classifyPushError(error: { code?: unknown; message?: unknown } | undefined): Extract<
-  PushOutcome,
-  { ok: false }
-> {
+export function classifyPushError(
+  error: { code?: unknown; message?: unknown } | undefined,
+): Extract<PushOutcome, { ok: false }> {
   const code = typeof error?.code === 'string' ? error.code : 'unknown';
-  const message = (typeof error?.message === 'string' ? error.message : 'Push failed').slice(0, 280);
-  if (TOKEN_GONE.has(code)) return { ok: false, code, message, retryable: false, tokenInvalid: true };
+  const message = (typeof error?.message === 'string' ? error.message : 'Push failed').slice(
+    0,
+    280,
+  );
+  if (TOKEN_GONE.has(code))
+    return { ok: false, code, message, retryable: false, tokenInvalid: true };
   if (code === 'messaging/invalid-argument' || code === 'messaging/payload-size-limit-exceeded') {
     // Our message is wrong (or the token is malformed): retrying the same bytes cannot help.
     return { ok: false, code, message, retryable: false, tokenInvalid: false };
@@ -72,5 +75,11 @@ export function classifyPushError(error: { code?: unknown; message?: unknown } |
     // device is fine, so keep retrying within the attempt budget.
     return { ok: false, code, message, retryable: true, tokenInvalid: false };
   }
-  return { ok: false, code, message, retryable: TRANSIENT.has(code) || code === 'unknown', tokenInvalid: false };
+  return {
+    ok: false,
+    code,
+    message,
+    retryable: TRANSIENT.has(code) || code === 'unknown',
+    tokenInvalid: false,
+  };
 }

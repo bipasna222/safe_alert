@@ -4,10 +4,7 @@ import type { TokenMessage } from 'firebase-admin/messaging';
 import type { Logger } from 'pino';
 import { AlertModel } from '../alerts/alert.model.js';
 import { DeviceTokenModel } from '../notifications/deviceToken.model.js';
-import {
-  NotificationModel,
-  type INotification,
-} from '../notifications/notification.model.js';
+import { NotificationModel, type INotification } from '../notifications/notification.model.js';
 import type { RealtimeHub } from '../realtime/realtime.hub.js';
 import { rooms } from '../realtime/realtime.hub.js';
 import { AffectedAreaModel } from '../zones/affectedArea.model.js';
@@ -100,7 +97,13 @@ export function createPushDispatcher(deps: PushDispatcherDeps) {
 
   async function processBatch(batch: Row[]): Promise<DispatchResult> {
     const now = deps.now();
-    const result: DispatchResult = { claimed: batch.length, sent: 0, retrying: 0, failed: 0, dropped: 0 };
+    const result: DispatchResult = {
+      claimed: batch.length,
+      sent: 0,
+      retrying: 0,
+      failed: 0,
+      dropped: 0,
+    };
     const recordIds = [...new Set(batch.map((r) => String(r.related?.id)))];
     const [devices, records] = await Promise.all([
       DeviceTokenModel.find({ _id: trusted({ $in: batch.map((r) => r.device) }) })
@@ -114,10 +117,17 @@ export function createPushDispatcher(deps: PushDispatcherDeps) {
         .select('status expiresAt')
         .lean(),
       AlertModel.aggregate<{ _id: Types.ObjectId; at: Date }>([
-        { $match: { relatedAlert: { $in: rootIds.map((id) => new Types.ObjectId(id)) }, kind: 'update' } },
+        {
+          $match: {
+            relatedAlert: { $in: rootIds.map((id) => new Types.ObjectId(id)) },
+            kind: 'update',
+          },
+        },
         { $group: { _id: '$relatedAlert', at: { $max: '$issuedAt' } } },
       ]),
-      AffectedAreaModel.find({ _id: trusted({ $in: [...new Set(records.map((r) => String(r.zone)))] }) })
+      AffectedAreaModel.find({
+        _id: trusted({ $in: [...new Set(records.map((r) => String(r.zone)))] }),
+      })
         .select('hazardType')
         .lean(),
     ]);
@@ -170,6 +180,7 @@ export function createPushDispatcher(deps: PushDispatcherDeps) {
           continue;
         }
       }
+      const hazardType = hazardByZone.get(String(record.zone));
       const message = buildAlertPush({
         token: device.fcmToken,
         platform: device.platform,
@@ -181,9 +192,12 @@ export function createPushDispatcher(deps: PushDispatcherDeps) {
           kind: record.kind,
           level: record.level,
           issuedAt: record.issuedAt,
-          expiresAt: record.kind === 'cancellation' ? record.expiresAt : (root?.expiresAt ?? record.expiresAt),
+          expiresAt:
+            record.kind === 'cancellation'
+              ? record.expiresAt
+              : (root?.expiresAt ?? record.expiresAt),
           zoneId: String(record.zone),
-          ...(hazardByZone.get(String(record.zone)) ? { hazardType: hazardByZone.get(String(record.zone)) as string } : {}),
+          ...(hazardType ? { hazardType } : {}),
         },
         audience: row.audience === 'inside_zone' ? 'inside_zone' : 'outside_zone',
         title: row.title,
@@ -222,7 +236,11 @@ export function createPushDispatcher(deps: PushDispatcherDeps) {
       const attempts = (row.attempts ?? 0) + 1;
       if (outcome?.ok) {
         result.sent += 1;
-        finish(row, { status: 'sent', sentAt: now, providerMessageId: outcome.messageId, attempts }, ['lastError']);
+        finish(
+          row,
+          { status: 'sent', sentAt: now, providerMessageId: outcome.messageId, attempts },
+          ['lastError'],
+        );
         return;
       }
       const failure = outcome ?? {
@@ -236,7 +254,11 @@ export function createPushDispatcher(deps: PushDispatcherDeps) {
       if (failure.tokenInvalid) {
         result.dropped += 1;
         deadDevices.push(row.device as Types.ObjectId);
-        finish(row, { status: 'dropped', lastError: `${DROP_REASONS.tokenInvalid}: ${failure.code}`, attempts });
+        finish(row, {
+          status: 'dropped',
+          lastError: `${DROP_REASONS.tokenInvalid}: ${failure.code}`,
+          attempts,
+        });
       } else if (failure.retryable && attempts < deps.maxAttempts) {
         result.retrying += 1;
         finish(row, {

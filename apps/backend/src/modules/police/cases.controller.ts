@@ -179,13 +179,18 @@ export function createCasesController(cases: CasesService, realtime?: RealtimeHu
       if (realtime && auth.role === 'police_officer') {
         broadcastOfficerDuty(realtime, officer.stationIds, {
           officerId: String(auth.userId),
-          dutyStatus: officer.dutyStatus as 'on_duty' | 'off_duty' | 'on_leave',
+          dutyStatus: officer.dutyStatus,
         });
         if (body.location && body.dutyStatus === 'on_duty') {
           broadcastOfficerLocation(realtime, officer.stationIds, {
             officerId: String(auth.userId),
-            location: { type: 'Point', coordinates: [body.location.longitude, body.location.latitude] },
-            ...(body.location.accuracyMeters !== undefined ? { accuracyMeters: body.location.accuracyMeters } : {}),
+            location: {
+              type: 'Point',
+              coordinates: [body.location.longitude, body.location.latitude],
+            },
+            ...(body.location.accuracyMeters !== undefined
+              ? { accuracyMeters: body.location.accuracyMeters }
+              : {}),
             locationAt: new Date().toISOString(),
           });
         }

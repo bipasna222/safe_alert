@@ -89,12 +89,20 @@ export function buildAlertPush(input: AlertPushInput): TokenMessage | null {
   // now: alerts inside the zone, and the all-clear that replaces them.
   const androidHigh = tier === 'critical' || tier === 'urgent' || (tier === 'all_clear' && inside);
   const channelId =
-    tier === 'critical' ? ANDROID_CHANNELS.critical : tier === 'urgent' ? ANDROID_CHANNELS.urgent : ANDROID_CHANNELS.general;
+    tier === 'critical'
+      ? ANDROID_CHANNELS.critical
+      : tier === 'urgent'
+        ? ANDROID_CHANNELS.urgent
+        : ANDROID_CHANNELS.general;
 
+  // iOS delivers a critical-flagged push as an ORDINARY alert when the person has not allowed
+  // Critical Alerts, so asking is harmless; and the app often cannot read that setting back
+  // (it reports `not_determined`). So: ask whenever the build is entitled and the device has
+  // not said no. Without the entitlement iOS would reject the flag, so it is never set.
   const iosCritical =
     tier === 'critical' &&
     input.iosCriticalAlertsEntitled &&
-    input.criticalAlertsPermission === 'granted';
+    input.criticalAlertsPermission !== 'denied';
   const interruptionLevel = iosCritical
     ? 'critical'
     : tier === 'critical' || tier === 'urgent'
@@ -149,8 +157,7 @@ export function buildAlertPush(input: AlertPushInput): TokenMessage | null {
       payload: {
         aps: {
           alert: { title: input.title, body: input.body },
-          // A critical sound is ignored by iOS unless the app has the entitlement and the user
-          // enabled Critical Alerts, so it is only requested when both are known to be true.
+          // Sounds through silent mode / Focus ONLY with the entitlement AND the person's opt-in.
           sound: iosCritical ? { critical: true, name: 'default', volume: 1.0 } : 'default',
           threadId: `alert-${input.record.rootId}`,
           'interruption-level': interruptionLevel,

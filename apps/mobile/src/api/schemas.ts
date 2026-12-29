@@ -112,6 +112,25 @@ export const zoneSchema = z.object({
   approvedAt: isoDate,
 });
 
+const localized = z.object({ en: z.string(), ne: z.string().optional() });
+
+/** GET /alerts/active and /alerts/:id — the public view of an official alert. */
+export const publicAlertSchema = z.object({
+  id,
+  level: z.enum(['critical', 'advisory', 'info']),
+  status: z.enum(['active', 'cancelled', 'expired']),
+  zone: z.object({ id, title: z.string(), hazardType: z.string(), severity: z.string() }),
+  areaName: localized,
+  title: localized,
+  body: localized,
+  instructions: localized.optional(),
+  issuedAt: isoDate,
+  updatedAt: isoDate,
+  expiresAt: isoDate,
+  updates: z.array(z.object({ id, level: z.string(), title: localized, body: localized, instructions: localized.optional(), issuedAt: isoDate })),
+  cancellation: z.object({ type: z.enum(['all_clear', 'correction']), at: isoDate, title: localized, body: localized }).optional(),
+});
+
 export const deviceSchema = z.object({ installationId: z.string(), platform: z.string(), isActive: z.boolean().optional() });
 
 export const pageMetaSchema = z.object({
@@ -134,6 +153,8 @@ export type TokenPair = z.infer<typeof tokenPairSchema>;
 export type AuthResult = z.infer<typeof authResultSchema>;
 export type AppNotification = z.infer<typeof notificationSchema>;
 export type Zone = z.infer<typeof zoneSchema>;
+export type PublicAlert = z.infer<typeof publicAlertSchema>;
+export type Localized = z.infer<typeof localized>;
 export type PageMeta = z.infer<typeof pageMetaSchema>;
 export interface Page<T> {
   items: T[];

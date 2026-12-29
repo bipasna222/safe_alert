@@ -9,6 +9,7 @@ import {
   pageMetaSchema,
   policeReportSchema,
   profileSchema,
+  publicAlertSchema,
   zoneSchema,
   type Page,
 } from './schemas';
@@ -216,6 +217,25 @@ export function createEndpoints(client: ApiClient) {
       },
       async markAllRead() {
         return (await client.request('/notifications/read-all', { method: 'POST', schema: z.object({ marked: z.number() }) })).data;
+      },
+      /** Best-effort: tells officials a push arrived / was opened. Never retried, never blocks. */
+      async receipt(deliveryId: string, event: 'received' | 'opened') {
+        await client.request(`/notifications/deliveries/${encodeURIComponent(deliveryId)}/receipt`, { method: 'POST', body: { event }, schema: z.object({ status: z.string() }) });
+      },
+    },
+
+    alerts: {
+      /**
+       * Public, sent WITHOUT the bearer token: alerts in force now. The app compares their zones
+       * with its own position (via zones.active with a point, also anonymous), so the server is
+       * never told who is where.
+       */
+      async active() {
+        return (await client.request('/alerts/active', { auth: false, schema: z.array(publicAlertSchema), retries: READ_RETRIES })).data;
+      },
+      /** By the id of the original alert or of any update (push `data.alertId` / inbox `related.id`). */
+      async get(id: string) {
+        return (await client.request(`/alerts/${encodeURIComponent(id)}`, { auth: false, schema: publicAlertSchema, retries: READ_RETRIES })).data;
       },
     },
 

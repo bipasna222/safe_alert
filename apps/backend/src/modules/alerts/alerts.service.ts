@@ -84,7 +84,10 @@ const ignoreDuplicates = (error: unknown) => {
  * someone informed through their home district may in fact be there, so it never says
  * "you are safe".
  */
-const INFORMATIONAL: Record<Language, { title: (r: string) => string; body: (h: string, r: string) => string }> = {
+const INFORMATIONAL: Record<
+  Language,
+  { title: (r: string) => string; body: (h: string, r: string) => string }
+> = {
   en: {
     title: (region) => `Information: ${region}`,
     body: (headline, region) =>
@@ -211,7 +214,8 @@ export function createAlertsService(ctx: AppContext) {
   };
 
   async function recipientsFor(record: AlertDocument): Promise<Recipient[]> {
-    if (record.kind === 'cancellation') return priorRecipients(record.relatedAlert as Types.ObjectId);
+    if (record.kind === 'cancellation')
+      return priorRecipients(record.relatedAlert as Types.ObjectId);
     const zone = await AffectedAreaModel.findById(record.zone).select('geometry').lean();
     // The geometry is immutable once approved, so a retried fan-out targets the same polygon.
     const inside = zone ? await insideRecipients(zone.geometry) : [];
@@ -252,7 +256,11 @@ export function createAlertsService(ctx: AppContext) {
   function priorityFor(record: AlertDocument, audience: AudienceKind): INotification['priority'] {
     // Critical priority exists ONLY for people inside the polygon (the model enforces it too).
     if (record.kind === 'cancellation' || audience !== 'inside_zone') return 'normal';
-    return record.level === 'critical' ? 'critical' : record.level === 'advisory' ? 'high' : 'normal';
+    return record.level === 'critical'
+      ? 'critical'
+      : record.level === 'advisory'
+        ? 'high'
+        : 'normal';
   }
 
   // -- delivery -------------------------------------------------------------------------------
@@ -262,7 +270,9 @@ export function createAlertsService(ctx: AppContext) {
       record.kind === 'cancellation' ? 'alert_all_clear' : NOTIFICATION_TYPE[record.level];
     const region = await regionOf(record);
     const now = ctx.now();
-    const expiresAt = new Date(Math.max(record.expiresAt.getTime(), now.getTime()) + INBOX_RETENTION_MS);
+    const expiresAt = new Date(
+      Math.max(record.expiresAt.getTime(), now.getTime()) + INBOX_RETENTION_MS,
+    );
     const related = { model: 'Alert' as const, id: record._id };
 
     for (const part of chunk(recipients, BATCH)) {
@@ -297,7 +307,9 @@ export function createAlertsService(ctx: AppContext) {
       if (!ctx.push.enabled) continue;
       const userIds = part.map((r) => r.id);
       const [entries, devices] = await Promise.all([
-        NotificationModel.find({ dedupeKey: trusted({ $in: part.map((r) => inboxKey(String(r.id))) }) })
+        NotificationModel.find({
+          dedupeKey: trusted({ $in: part.map((r) => inboxKey(String(r.id))) }),
+        })
           .select('_id user')
           .lean(),
         DeviceTokenModel.find({ user: trusted({ $in: userIds }), isActive: true })
@@ -347,8 +359,14 @@ export function createAlertsService(ctx: AppContext) {
       record.fanout.completedAt = ctx.now();
       record.fanout.lastError = undefined;
     } catch (error) {
-      record.fanout.lastError = (error instanceof Error ? error.message : String(error)).slice(0, 300);
-      ctx.logger.error({ err: error, alertId: String(record._id) }, 'alert fan-out failed; will retry');
+      record.fanout.lastError = (error instanceof Error ? error.message : String(error)).slice(
+        0,
+        300,
+      );
+      ctx.logger.error(
+        { err: error, alertId: String(record._id) },
+        'alert fan-out failed; will retry',
+      );
     }
     await record.save();
     if (record.fanout.status === 'done') ctx.push.kick();
@@ -356,7 +374,11 @@ export function createAlertsService(ctx: AppContext) {
 
   function publish(record: AlertLean, root: AlertLean, kind?: AlertChangedEvent['kind']): void {
     const status: AlertChangedEvent['status'] =
-      root.status === 'cancelled' ? 'cancelled' : root.expiresAt <= ctx.now() ? 'expired' : 'active';
+      root.status === 'cancelled'
+        ? 'cancelled'
+        : root.expiresAt <= ctx.now()
+          ? 'expired'
+          : 'active';
     const event: AlertChangedEvent = {
       alertId: String(root._id),
       recordId: String(record._id),
@@ -386,7 +408,10 @@ export function createAlertsService(ctx: AppContext) {
 
   // -- helpers --------------------------------------------------------------------------------
 
-  async function alertContext(alerts: AlertLean[], withUpdateCounts: boolean): Promise<AlertContext> {
+  async function alertContext(
+    alerts: AlertLean[],
+    withUpdateCounts: boolean,
+  ): Promise<AlertContext> {
     const zoneIds = [...new Set(alerts.map((a) => String(a.zone)))];
     const roots = [...new Set(alerts.map((a) => String(a.relatedAlert ?? a._id)))];
     const personIds = [
@@ -484,7 +509,12 @@ export function createAlertsService(ctx: AppContext) {
       ]),
       pushStatsForRecords(ids),
       // What the devices that were addressed said they can do (honest coverage, §7.9).
-      NotificationModel.aggregate<{ devices: number; denied: number; critical: number; users: number }>([
+      NotificationModel.aggregate<{
+        devices: number;
+        denied: number;
+        critical: number;
+        users: number;
+      }>([
         { $match: { channel: 'push', 'related.model': 'Alert', 'related.id': all[0]!._id } },
         { $lookup: { from: 'devicetokens', localField: 'device', foreignField: '_id', as: 'd' } },
         { $unwind: '$d' },
@@ -493,8 +523,12 @@ export function createAlertsService(ctx: AppContext) {
             _id: null,
             devices: { $sum: 1 },
             users: { $addToSet: '$user' },
-            denied: { $sum: { $cond: [{ $eq: ['$d.permissions.notifications', 'denied'] }, 1, 0] } },
-            critical: { $sum: { $cond: [{ $eq: ['$d.permissions.criticalAlerts', 'granted'] }, 1, 0] } },
+            denied: {
+              $sum: { $cond: [{ $eq: ['$d.permissions.notifications', 'denied'] }, 1, 0] },
+            },
+            critical: {
+              $sum: { $cond: [{ $eq: ['$d.permissions.criticalAlerts', 'granted'] }, 1, 0] },
+            },
           },
         },
         { $project: { devices: 1, denied: 1, critical: 1, users: { $size: '$users' } } },
@@ -840,8 +874,12 @@ export function createAlertsService(ctx: AppContext) {
         .sort({ issuedAt: 1 })
         .limit(20);
       for (const record of stuck) {
-        const root = record.relatedAlert ? await AlertModel.findById(record.relatedAlert).select('status expiresAt').lean() : record;
-        const stillLive = record.kind === 'cancellation' || (root && root.status === 'issued' && root.expiresAt > now);
+        const root = record.relatedAlert
+          ? await AlertModel.findById(record.relatedAlert).select('status expiresAt').lean()
+          : record;
+        const stillLive =
+          record.kind === 'cancellation' ||
+          (root && root.status === 'issued' && root.expiresAt > now);
         if (!stillLive) {
           record.fanout.status = 'done';
           record.fanout.lastError = 'skipped: alert no longer active';

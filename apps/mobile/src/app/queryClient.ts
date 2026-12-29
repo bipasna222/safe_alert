@@ -40,4 +40,6 @@ export const queryKeys = {
   zonesAt: (lat: number, lng: number) => ['zones', 'at', lat.toFixed(3), lng.toFixed(3)] as const,
   zonesActive: ['zones', 'active'] as const,
   zone: (id: string) => ['zones', 'one', id] as const,
+  alertsActive: ['alerts', 'active'] as const,
+  alert: (id: string) => ['alerts', 'one', id] as const,
 };

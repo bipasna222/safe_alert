@@ -39,7 +39,9 @@ export const emptyPushStats = (): PushStats => ({
 });
 
 /** Stats per alert RECORD id (original, each update, the cancellation). */
-export async function pushStatsForRecords(recordIds: Types.ObjectId[]): Promise<Map<string, PushStats>> {
+export async function pushStatsForRecords(
+  recordIds: Types.ObjectId[],
+): Promise<Map<string, PushStats>> {
   const rows = await NotificationModel.aggregate<{
     _id: { record: Types.ObjectId; status: string; reason: string | null };
     n: number;
@@ -72,7 +74,8 @@ export async function pushStatsForRecords(recordIds: Types.ObjectId[]): Promise<
     stats.opened += row.opened;
     const status = row._id.status as keyof Omit<PushStats, 'messages' | 'reasons' | 'opened'>;
     if (status in stats) stats[status] += row.n;
-    if (row._id.reason) stats.reasons[row._id.reason] = (stats.reasons[row._id.reason] ?? 0) + row.n;
+    if (row._id.reason)
+      stats.reasons[row._id.reason] = (stats.reasons[row._id.reason] ?? 0) + row.n;
     out.set(key, stats);
   }
   return out;
@@ -81,10 +84,20 @@ export async function pushStatsForRecords(recordIds: Types.ObjectId[]): Promise<
 export function sumPushStats(all: PushStats[]): PushStats {
   const total = emptyPushStats();
   for (const s of all) {
-    for (const key of ['messages', 'queued', 'sending', 'sent', 'delivered', 'opened', 'failed', 'dropped'] as const) {
+    for (const key of [
+      'messages',
+      'queued',
+      'sending',
+      'sent',
+      'delivered',
+      'opened',
+      'failed',
+      'dropped',
+    ] as const) {
       total[key] += s[key];
     }
-    for (const [reason, n] of Object.entries(s.reasons)) total.reasons[reason] = (total.reasons[reason] ?? 0) + n;
+    for (const [reason, n] of Object.entries(s.reasons))
+      total.reasons[reason] = (total.reasons[reason] ?? 0) + n;
   }
   return total;
 }
@@ -101,7 +114,10 @@ export async function pushStatsForAlerts(rootIds: string[]): Promise<Map<string,
   const out = new Map<string, PushStats>();
   for (const rootId of rootIds) {
     const members = chain.filter((r) => String(r.relatedAlert ?? r._id) === rootId);
-    out.set(rootId, sumPushStats(members.map((m) => perRecord.get(String(m._id)) ?? emptyPushStats())));
+    out.set(
+      rootId,
+      sumPushStats(members.map((m) => perRecord.get(String(m._id)) ?? emptyPushStats())),
+    );
   }
   return out;
 }

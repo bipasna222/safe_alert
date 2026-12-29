@@ -41,7 +41,14 @@ export const officerLocationSchema = z
   })
   .strict();
 
-type Ack = (response: { ok: true; locationAt: string } | { ok: false; code: string; message: string; retryAfterMs?: number }) => void;
+type Ack = (
+  response:
+    | { ok: true; locationAt: string }
+    | { ok: false; code: string; message: string; retryAfterMs?: number },
+) => void;
+
+/** The authenticated user, stored on the socket by the namespace middleware. */
+const userOf = (socket: Socket): SocketUser => (socket.data as { user: SocketUser }).user;
 
 /** A connection refusal the client can act on (`err.message` + `err.data.code`). */
 function refuse(code: string, message: string): Error & { data: { code: string } } {
@@ -64,7 +71,11 @@ function refuse(code: string, message: string): Error & { data: { code: string }
  *  - the only client → server message is an officer's own position: validated, rate-limited,
  *    accepted only while on duty, and broadcast only to their stations' command rooms.
  */
-export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Server {
+export function createSocketServer(
+  httpServer: HttpServer,
+  ctx: AppContext,
+  options: { revalidateMs?: number } = {},
+): Server {
   const io = new Server(httpServer, {
     path: SOCKET_PATH,
     serveClient: false,
@@ -87,7 +98,10 @@ export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Ser
     try {
       claims = ctx.tokens.verifyAccessToken(token);
     } catch (error) {
-      throw refuse(error instanceof AppError ? error.code : 'AUTH_TOKEN_INVALID', 'Invalid access token');
+      throw refuse(
+        error instanceof AppError ? error.code : 'AUTH_TOKEN_INVALID',
+        'Invalid access token',
+      );
     }
     const [session, user] = await Promise.all([
       SessionModel.findById(claims.sessionId).select('user expiresAt revokedAt').lean(),
@@ -103,7 +117,8 @@ export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Ser
     ) {
       throw refuse('AUTH_SESSION_REVOKED', 'Session is no longer valid');
     }
-    if (user.mustChangePassword) throw refuse('PASSWORD_CHANGE_REQUIRED', 'Change your password first');
+    if (user.mustChangePassword)
+      throw refuse('PASSWORD_CHANGE_REQUIRED', 'Change your password first');
     if (ROLE_ORG[user.role] !== ORG_OF_NAMESPACE[namespace]) {
       throw refuse('FORBIDDEN', 'This channel is not available to your account');
     }
@@ -111,10 +126,13 @@ export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Ser
     const decoded = jwt.decode(token) as { exp?: number } | null;
     if (decoded?.exp) {
       const ms = decoded.exp * 1000 - Date.now();
-      const timer = setTimeout(() => {
-        socket.emit('auth:expired');
-        socket.disconnect(true);
-      }, Math.max(0, ms));
+      const timer = setTimeout(
+        () => {
+          socket.emit('auth:expired');
+          socket.disconnect(true);
+        },
+        Math.max(0, ms),
+      );
       timer.unref();
       socket.once('disconnect', () => clearTimeout(timer));
     }
@@ -126,7 +144,9 @@ export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Ser
     if (namespace === 'citizen') await socket.join(rooms.citizens);
     if (namespace === 'government') await socket.join(rooms.gov);
     if (namespace === 'police' && hasPermission(user.role, 'officer:read_availability')) {
-      const profile = await PoliceOfficerModel.findOne({ user: user.userId }).select('stationIds').lean();
+      const profile = await PoliceOfficerModel.findOne({ user: user.userId })
+        .select('stationIds')
+        .lean();
       for (const station of profile?.stationIds ?? []) {
         await socket.join(rooms.stationCommand(String(station)));
       }
@@ -140,7 +160,11 @@ export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Ser
       try {
         // Only officers share positions (dispatchers/admins are not tracked, as over REST).
         if (user.role !== 'police_officer') {
-          ack({ ok: false, code: 'FORBIDDEN', message: 'Only police officers share their position' });
+          ack({
+            ok: false,
+            code: 'FORBIDDEN',
+            message: 'Only police officers share their position',
+          });
           return;
         }
         const now = Date.now();
@@ -177,13 +201,19 @@ export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Ser
           .select('stationIds')
           .lean();
         if (!profile) {
-          ack({ ok: false, code: 'NOT_ON_DUTY', message: 'Go on duty before sharing your position' });
+          ack({
+            ok: false,
+            code: 'NOT_ON_DUTY',
+            message: 'Go on duty before sharing your position',
+          });
           return;
         }
         broadcastOfficerLocation(ctx.realtime, profile.stationIds, {
           officerId: String(user.userId),
           location,
-          ...(parsed.data.accuracyMeters !== undefined ? { accuracyMeters: parsed.data.accuracyMeters } : {}),
+          ...(parsed.data.accuracyMeters !== undefined
+            ? { accuracyMeters: parsed.data.accuracyMeters }
+            : {}),
           locationAt: at.toISOString(),
         });
         ack({ ok: true, locationAt: at.toISOString() });
@@ -201,13 +231,15 @@ export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Ser
     nsp.use((socket, next) => {
       authenticate(socket, namespace)
         .then((user) => {
-          socket.data.user = user;
+          (socket.data as { user?: SocketUser }).user = user;
           next();
         })
-        .catch((error: unknown) => next(error instanceof Error ? error : refuse('AUTH_REQUIRED', 'Authentication required')));
+        .catch((error: unknown) =>
+          next(error instanceof Error ? error : refuse('AUTH_REQUIRED', 'Authentication required')),
+        );
     });
     nsp.on('connection', (socket) => {
-      const user = socket.data.user as SocketUser;
+      const user = userOf(socket);
       // Nothing is processed until the rooms are joined.
       joinRooms(socket, namespace, user)
         .then(() => {
@@ -226,25 +258,36 @@ export function createSocketServer(httpServer: HttpServer, ctx: AppContext): Ser
     void (async () => {
       const sockets = [...namespaces.values()].flatMap((nsp) => [...nsp.sockets.values()]);
       if (sockets.length === 0) return;
-      const sessionIds = [...new Set(sockets.map((s) => String((s.data.user as SocketUser).sessionId)))];
+      const sessionIds = [...new Set(sockets.map((s) => String(userOf(s).sessionId)))];
       const [sessions, users] = await Promise.all([
-        SessionModel.find({ _id: trusted({ $in: sessionIds }) }).select('expiresAt revokedAt').lean(),
-        UserModel.find({ _id: trusted({ $in: [...new Set(sockets.map((s) => String((s.data.user as SocketUser).userId)))] }) })
+        SessionModel.find({ _id: trusted({ $in: sessionIds }) })
+          .select('expiresAt revokedAt')
+          .lean(),
+        UserModel.find({
+          _id: trusted({ $in: [...new Set(sockets.map((s) => String(userOf(s).userId)))] }),
+        })
           .select('role status')
           .lean(),
       ]);
       const now = ctx.now();
       for (const socket of sockets) {
-        const u = socket.data.user as SocketUser;
+        const u = userOf(socket);
         const session = sessions.find((s) => String(s._id) === String(u.sessionId));
         const account = users.find((x) => String(x._id) === String(u.userId));
-        if (!session || session.revokedAt || session.expiresAt <= now || !account || account.status !== 'active' || account.role !== u.role) {
+        if (
+          !session ||
+          session.revokedAt ||
+          session.expiresAt <= now ||
+          !account ||
+          account.status !== 'active' ||
+          account.role !== u.role
+        ) {
           socket.emit('auth:revoked');
           socket.disconnect(true);
         }
       }
     })().catch((error: unknown) => ctx.logger.error({ err: error }, 'socket revalidation failed'));
-  }, REVALIDATE_MS);
+  }, options.revalidateMs ?? REVALIDATE_MS);
   revalidate.unref();
   httpServer.once('close', () => clearInterval(revalidate));
 

@@ -47,7 +47,10 @@ describe('loadConfig', () => {
     });
 
     const key = { project_id: 'safealert-test', client_email: 'fcm@x.iam', private_key: 'PEM' };
-    for (const encoded of [JSON.stringify(key), Buffer.from(JSON.stringify(key)).toString('base64')]) {
+    for (const encoded of [
+      JSON.stringify(key),
+      Buffer.from(JSON.stringify(key)).toString('base64'),
+    ]) {
       expect(
         loadConfig({ ...base, PUSH_PROVIDER: 'fcm', FIREBASE_SERVICE_ACCOUNT_JSON: encoded }).push
           .serviceAccount,
@@ -60,7 +63,9 @@ describe('loadConfig', () => {
       /FIREBASE_SERVICE_ACCOUNT_JSON/,
     );
     // The critical-alert flag must be switched on deliberately (it needs Apple's entitlement).
-    expect(loadConfig({ ...base, IOS_CRITICAL_ALERTS_ENTITLED: 'true' }).push.iosCriticalAlertsEntitled).toBe(true);
+    expect(
+      loadConfig({ ...base, IOS_CRITICAL_ALERTS_ENTITLED: 'true' }).push.iosCriticalAlertsEntitled,
+    ).toBe(true);
   });
 
   it('parses TRUST_PROXY hops and rejects garbage', () => {

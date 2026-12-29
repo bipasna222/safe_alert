@@ -1,7 +1,7 @@
 import { trusted, type QueryFilter, type Require_id } from 'mongoose';
 import { NotFoundError } from '../../errors/AppError.js';
 import { paginate, type Page } from '../../utils/pagination.js';
-import type { PolygonalGeometry } from '../../utils/geo.js';
+import { GEODESIC_SEARCH_MARGIN_DEG, containsPoint, type PolygonalGeometry } from '../../utils/geo.js';
 import { AffectedAreaModel, type IAffectedArea } from './affectedArea.model.js';
 import type { ListActiveZonesQuery } from './zones.validation.js';
 
@@ -76,8 +76,29 @@ export async function listActiveZones(
   if (query.hazardType) filter.hazardType = query.hazardType;
   if (query.severity) filter.severity = query.severity;
   if (query.lng !== undefined && query.lat !== undefined) {
-    filter.geometry = trusted({
-      $geoIntersects: { $geometry: { type: 'Point', coordinates: [query.lng, query.lat] } },
+    // MongoDB's index treats polygon edges as great-circle arcs, which stray from the edges
+    // drawn on the map by up to kilometres on very long edges. So: use the index to find
+    // zones NEAR the point (generous box), then decide containment exactly as drawn — the same
+    // rule the alert fan-out uses (see densifyForQuery), so "you are in a danger zone" and
+    // "you were alerted" never disagree.
+    const point: [number, number] = [query.lng, query.lat];
+    const m = GEODESIC_SEARCH_MARGIN_DEG;
+    const [lng, lat] = point;
+    const candidates = await AffectedAreaModel.find({
+      ...filter,
+      geometry: trusted({
+        $geoIntersects: {
+          $geometry: {
+            type: 'Polygon',
+            coordinates: [[[lng - m, lat - m], [lng + m, lat - m], [lng + m, lat + m], [lng - m, lat + m], [lng - m, lat - m]]],
+          },
+        },
+      }),
+    })
+      .select('_id geometry')
+      .lean();
+    filter._id = trusted({
+      $in: candidates.filter((zone) => containsPoint(zone.geometry, point)).map((zone) => zone._id),
     });
   }
 

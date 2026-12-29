@@ -346,7 +346,7 @@ export function densifyForQuery(
       const [lng1, lat1] = ring[i] as Position;
       const [lng2, lat2] = ring[i + 1] as Position;
       const length = Math.max(Math.abs(lng2 - lng1), Math.abs(lat2 - lat1));
-      const pieces = Math.min(maxPieces, Math.max(1, Math.ceil(length / maxSegmentDeg)));
+      const pieces = Math.min(maxPieces, Math.max(1, Math.ceil(length / maxSegmentDeg - 1e-9)));
       for (let k = 0; k < pieces; k++) {
         const t = k / pieces;
         out.push([lng1 + (lng2 - lng1) * t, lat1 + (lat2 - lat1) * t]);
@@ -355,7 +355,8 @@ export function densifyForQuery(
     out.push([...(ring[ring.length - 1] as Position)] as Position);
     return out;
   };
-  const densifyPolygon = (polygon: PolygonCoordinates): PolygonCoordinates => polygon.map(densifyRing);
+  const densifyPolygon = (polygon: PolygonCoordinates): PolygonCoordinates =>
+    polygon.map(densifyRing);
   return geometry.type === 'Polygon'
     ? { type: 'Polygon', coordinates: densifyPolygon(geometry.coordinates as PolygonCoordinates) }
     : {
@@ -363,3 +364,37 @@ export function densifyForQuery(
         coordinates: (geometry.coordinates as MultiPolygonCoordinates).map(densifyPolygon),
       };
 }
+
+/**
+ * Is the point inside the zone AS DRAWN (straight edges in longitude/latitude)? Points on an
+ * edge or vertex count as inside (over-warning beats a gap); holes are excluded, except their
+ * edges. Pure planar test: the same rule the map and the phone use.
+ */
+export function containsPoint(geometry: PolygonalGeometry, point: Position): boolean {
+  const [x, y] = point;
+  const onSegment = ([x1, y1]: Position, [x2, y2]: Position): boolean => {
+    const cross = (x - x1) * (y2 - y1) - (y - y1) * (x2 - x1);
+    const scale = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1e-12);
+    if (Math.abs(cross) > 1e-12 * scale) return false;
+    return x >= Math.min(x1, x2) && x <= Math.max(x1, x2) && y >= Math.min(y1, y2) && y <= Math.max(y1, y2);
+  };
+  /** 1 = strictly inside, 0 = on the boundary, -1 = outside. */
+  const ringPosition = (ring: Ring): 1 | 0 | -1 => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i] as Position;
+      const b = ring[j] as Position;
+      if (onSegment(a, b)) return 0;
+      if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside ? 1 : -1;
+  };
+  return asPolygons(geometry).some((polygon) => {
+    const [exterior, ...holes] = polygon as [Ring, ...Ring[]];
+    if (ringPosition(exterior) === -1) return false;
+    return holes.every((hole) => ringPosition(hole) !== 1);
+  });
+}
+
+/** How far (degrees) a stored polygon's geodesic edge can stray from the drawn edge in Nepal. */
+export const GEODESIC_SEARCH_MARGIN_DEG = 0.1;

@@ -3,7 +3,10 @@ import { requireAuth } from '../../middleware/authenticate.js';
 import { getValidated } from '../../middleware/validate.js';
 import { sendSuccess, type idParamsSchema } from '../../utils/http.js';
 import { notificationsService } from './notifications.service.js';
-import type { listNotificationsQuerySchema, receiptBodySchema } from './notifications.validation.js';
+import type {
+  listNotificationsQuerySchema,
+  receiptBodySchema,
+} from './notifications.validation.js';
 
 export const notificationsController = {
   list: async (req: Request, res: Response): Promise<void> => {

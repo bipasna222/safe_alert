@@ -46,7 +46,10 @@ const alertRecordSchema = z
       .meta({ description: 'List view: how many updates followed' }),
     delivery: z
       .object({
-        recipients: z.number().int().meta({ description: 'People with an inbox entry (whole chain)' }),
+        recipients: z
+          .number()
+          .int()
+          .meta({ description: 'People with an inbox entry (whole chain)' }),
         inside: z.number().int(),
         outside: z.number().int(),
         read: z.number().int(),
@@ -56,7 +59,10 @@ const alertRecordSchema = z
         }),
         push: z.object({
           enabled: z.boolean(),
-          messages: z.number().int().meta({ description: 'Push messages, one per device per record' }),
+          messages: z
+            .number()
+            .int()
+            .meta({ description: 'Push messages, one per device per record' }),
           queued: z.number().int(),
           sending: z.number().int(),
           sent: z.number().int().meta({
@@ -82,10 +88,12 @@ const alertRecordSchema = z
               }),
               criticalAlertsGranted: z.number().int().meta({
                 description:
-                  'Devices reporting iOS Critical Alerts / Android DND override allowed. Others may stay silent when muted or in Do Not Disturb.',
+                  'Devices that POSITIVELY reported iOS Critical Alerts / Android DND override allowed. Many devices cannot report this setting at all, so this is a lower bound; any device may stay silent when muted or in Do Not Disturb.',
               }),
             })
-            .meta({ description: 'For the original alert, from the devices’ own permission reports' }),
+            .meta({
+              description: 'For the original alert, from the devices’ own permission reports',
+            }),
         }),
       })
       .optional()
@@ -202,7 +210,9 @@ export const publicAlertSchema = z
       hazardType: z.enum(DISASTER_CATEGORIES),
       severity: z.enum(AREA_SEVERITIES),
     }),
-    areaName: localized.meta({ description: 'The affected district/region (zone title if none given)' }),
+    areaName: localized.meta({
+      description: 'The affected district/region (zone title if none given)',
+    }),
     title: localized.meta({ description: 'Current wording (latest update)' }),
     body: localized,
     instructions: localized.optional(),
@@ -227,7 +237,9 @@ export type PublicAlertDto = z.output<typeof publicAlertSchema>;
 export function toPublicAlert(
   root: IAlert & { _id: Types.ObjectId },
   records: (IAlert & { _id: Types.ObjectId })[],
-  zone: (Pick<IAffectedArea, 'title' | 'hazardType' | 'severity'> & { _id: Types.ObjectId }) | undefined,
+  zone:
+    | (Pick<IAffectedArea, 'title' | 'hazardType' | 'severity'> & { _id: Types.ObjectId })
+    | undefined,
   now: Date,
 ): PublicAlertDto {
   const updates = records.filter((r) => r.kind === 'update');

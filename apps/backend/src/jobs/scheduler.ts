@@ -35,7 +35,9 @@ export function startScheduler(ctx: AppContext, alerts: AlertsService): () => Pr
   };
 
   const timers = [
-    ...(ctx.push.dispatcher ? [every(PUSH_TICK_MS, 'push', () => ctx.push.dispatcher!.drain())] : []),
+    ...(ctx.push.dispatcher
+      ? [every(PUSH_TICK_MS, 'push', () => ctx.push.dispatcher!.drain())]
+      : []),
     every(SWEEP_TICK_MS, 'alerts-sweep', async () => {
       const result = await alerts.sweep();
       if (result.expired || result.fanoutsRetried) ctx.logger.info(result, 'alert sweep');

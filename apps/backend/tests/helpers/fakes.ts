@@ -1,6 +1,10 @@
 import type { TokenMessage } from 'firebase-admin/messaging';
 import type { PushOutcome, PushSender } from '../../src/modules/push/push.sender.js';
-import type { RealtimeHub, ServerEvents, Namespace } from '../../src/modules/realtime/realtime.hub.js';
+import type {
+  RealtimeHub,
+  ServerEvents,
+  Namespace,
+} from '../../src/modules/realtime/realtime.hub.js';
 
 /**
  * Stands in for FCM. Records every message; by default each one succeeds. `failNext` scripts
@@ -64,7 +68,12 @@ export interface RecordedEvent {
 /** Records realtime emits instead of sending them. */
 export class RecordingHub implements RealtimeHub {
   readonly events: RecordedEvent[] = [];
-  emit<E extends keyof ServerEvents>(namespace: Namespace, room: string | string[], event: E, payload: ServerEvents[E]): void {
+  emit<E extends keyof ServerEvents>(
+    namespace: Namespace,
+    room: string | string[],
+    event: E,
+    payload: ServerEvents[E],
+  ): void {
     this.events.push({ namespace, rooms: Array.isArray(room) ? room : [room], event, payload });
   }
   attach(): void {}

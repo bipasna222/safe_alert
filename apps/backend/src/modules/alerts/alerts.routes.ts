@@ -51,7 +51,12 @@ const detail = {
       failed: 41,
       dropped: 589,
       reasons: { token_invalid: 412, alert_cancelled: 177, 'messaging/server-unavailable': 41 },
-      reach: { devices: 6810, withoutDevice: 210, notificationsDenied: 380, criticalAlertsGranted: 1904 },
+      reach: {
+        devices: 6810,
+        withoutDevice: 210,
+        notificationsDenied: 380,
+        criticalAlertsGranted: 1904,
+      },
     },
   },
   history: [
@@ -134,7 +139,11 @@ export function alertsRoutes(alerts: AlertsService): RouteSpec[] {
       access: { type: 'public' },
       request: { params: idParamsSchema },
       responses: {
-        200: { description: 'The alert', schema: publicAlertSchema, example: okBody(publicExample) },
+        200: {
+          description: 'The alert',
+          schema: publicAlertSchema,
+          example: okBody(publicExample),
+        },
         404: notFound,
       },
       handler: c.publicGet,
@@ -216,7 +225,12 @@ export function alertsRoutes(alerts: AlertsService): RouteSpec[] {
         },
       },
       responses: {
-        200: { description: 'Idempotent replay: this `Idempotency-Key` already issued an alert, which is returned', schema: alertSchema, example: okBody(detail) },
+        200: {
+          description:
+            'Idempotent replay: this `Idempotency-Key` already issued an alert, which is returned',
+          schema: alertSchema,
+          example: okBody(detail),
+        },
         201: { description: 'Issued', schema: alertSchema, example: okBody(detail) },
         400: { description: '`VALIDATION_FAILED` (incl. `CONFIRMATION_REQUIRED` for critical)' },
         409: { description: '`ZONE_NOT_APPROVED`, `ZONE_NOT_ACTIVE`, `DUPLICATE_ALERT`' },

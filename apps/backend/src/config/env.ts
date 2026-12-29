@@ -266,7 +266,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     push: {
       provider: env.PUSH_PROVIDER ?? 'disabled',
       ...(env.FIREBASE_SERVICE_ACCOUNT_JSON
-        ? { serviceAccount: parseServiceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON) as ServiceAccount }
+        ? {
+            serviceAccount: parseServiceAccount(
+              env.FIREBASE_SERVICE_ACCOUNT_JSON,
+            ) as ServiceAccount,
+          }
         : {}),
       iosCriticalAlertsEntitled: env.IOS_CRITICAL_ALERTS_ENTITLED,
       maxAttempts: env.PUSH_MAX_ATTEMPTS,
