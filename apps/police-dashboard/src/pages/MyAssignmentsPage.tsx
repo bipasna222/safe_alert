@@ -10,7 +10,8 @@ import { useToast } from '../components/ui/Toast';
 import { formatDateTime, titleCase } from '../lib/format';
 import { distanceMeters, estimateArrival, formatDistance, formatDuration, type LngLat } from '../lib/geo';
 import { STATUS_LABEL } from '../lib/workflow';
-import { useLocationSharing, type SharingState } from '../lib/useLocationSharing';
+import { useSharing } from '../lib/LocationSharing';
+import type { SharingState } from '../lib/useLocationSharing';
 
 const SHARING_TEXT: Record<SharingState, string> = {
   off: 'Not sharing. Dispatchers cannot see where you are.',
@@ -21,14 +22,12 @@ const SHARING_TEXT: Record<SharingState, string> = {
   error: 'Could not get or send your position. Retrying…',
 };
 
-const SHARING_KEY = 'safealert.police.shareLocation';
 
 export function MyAssignmentsPage() {
   const client = useQueryClient();
   const toast = useToast();
-  const duty = useQuery({ queryKey: ['me', 'duty'], queryFn: () => officersApi.myDuty() });
+  const { dutyQuery: duty, share, setShare: toggleShare, ...sharing } = useSharing();
   const mine = useQuery({ queryKey: ['mine'], queryFn: () => casesApi.mine(), refetchInterval: 15_000 });
-  const [share, setShare] = useState(() => sessionStorage.getItem(SHARING_KEY) === 'on');
   const [dialog, setDialog] = useState<null | Officer['dutyStatus'] | 'share'>(null);
   const onDuty = duty.data?.dutyStatus === 'on_duty';
 
@@ -36,11 +35,6 @@ export function MyAssignmentsPage() {
     mutationFn: (status: Officer['dutyStatus']) => officersApi.setDuty(status),
     onSuccess: (officer) => client.setQueryData(['me', 'duty'], officer),
   });
-  const sharing = useLocationSharing(share && onDuty, async (location) => client.setQueryData(['me', 'duty'], await officersApi.setDuty('on_duty', location)));
-  const toggleShare = (on: boolean) => {
-    setShare(on);
-    sessionStorage.setItem(SHARING_KEY, on ? 'on' : 'off');
-  };
 
   const active = (mine.data?.items ?? []).filter((m) => m.assignment.status === 'assigned' || m.assignment.status === 'acknowledged');
   const here = duty.data?.lastLocation?.coordinates as LngLat | undefined;
@@ -59,7 +53,7 @@ export function MyAssignmentsPage() {
               <div className="rounded-md border border-slate-200 p-3">
                 <p className="mb-2 flex items-center gap-2 font-medium">{sharing.state === 'sharing' ? <LocateFixed className="size-4 text-emerald-700" aria-hidden /> : <LocateOff className="size-4 text-slate-500" aria-hidden />} Location sharing</p>
                 <p className="mb-2 text-slate-600" role="status">{onDuty ? SHARING_TEXT[sharing.state] : 'Only possible while you are on duty. Going off duty erases your stored position.'}</p>
-                {sharing.lastSentAt && share && onDuty && <p className="mb-2 text-xs text-slate-500">Last sent {new Date(sharing.lastSentAt).toLocaleTimeString()}{sharing.accuracy ? ` · ±${Math.round(sharing.accuracy)} m` : ''}</p>}
+                {sharing.lastSentAt && share && onDuty && <p className="mb-2 text-xs text-slate-500">Last sent {formatDateTime(new Date(sharing.lastSentAt).toISOString())}{sharing.accuracy ? ` · ±${Math.round(sharing.accuracy)} m` : ''}</p>}
                 {onDuty && (share ? <Button size="sm" onClick={() => toggleShare(false)}>Stop sharing</Button> : <Button size="sm" variant="primary" onClick={() => setDialog('share')}>Share my location</Button>)}
               </div>
             </div>
@@ -108,7 +102,7 @@ export function MyAssignmentsPage() {
       <ConfirmDialog open={dialog === 'off_duty'} title="End your shift?" description="Your stored position is erased and location sharing stops. You cannot go off duty while you hold active cases." confirmLabel="Go off duty"
         onConfirm={async () => { await setDuty.mutateAsync('off_duty'); toggleShare(false); toast.success('You are off duty.'); }} onClose={() => setDialog(null)} />
       <ConfirmDialog open={dialog === 'share'} title="Share your location while on duty" confirmLabel="Start sharing" acknowledge="I consent to sharing my device location with my station’s dispatchers while I am on duty."
-        description={<ul className="list-disc space-y-1 pl-5"><li>Your position is sent about every 15 seconds while you move, and once a minute when still.</li><li>Only dispatchers and police admins of your own stations can see it, and only to choose and track responders.</li><li>Only your latest position is kept — no route history — and it is erased when you go off duty.</li><li>You can stop sharing at any time here.</li></ul>}
+        description={<ul className="list-disc space-y-1 pl-5"><li>Your position is sent about every 15 seconds while you move, and once a minute when still.</li><li>Only dispatchers and police admins of your own stations can see it, and only to choose and track responders.</li><li>Only your latest position is kept — no route history — and it is erased when you go off duty.</li><li>Sharing continues while you use other pages of this dashboard; a green “Sharing location” marker shows in the menu. You can stop at any time here.</li></ul>}
         onConfirm={async () => toggleShare(true)} onClose={() => setDialog(null)} />
     </>
   );

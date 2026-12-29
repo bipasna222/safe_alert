@@ -335,6 +335,33 @@ describe('duty and location sharing', () => {
     expect(clearWatch).toHaveBeenCalledWith(7);
   });
 
+  it('keeps sharing while the officer works on a case page, and shows that it is on', async () => {
+    sessionStorage.setItem('safealert.police.shareLocation', 'on:officer-1'); // consent given earlier in this tab
+    const api = mockApi(me('police_officer'), {
+      'GET /police/me/duty': { data: officer() },
+      'PUT /police/me/duty': { data: officer() },
+      'GET /police/cases/case-1': { data: policeCase({ status: 'en_route', assignments: [{ id: 'a1', officerId: 'officer-1', role: 'primary', status: 'acknowledged', assignedAt: '' }] }) },
+    });
+    const watchPosition = vi.fn((ok: PositionCallback) => {
+      ok({ coords: { longitude: 85.312, latitude: 27.712, accuracy: 15 } } as GeolocationPosition);
+      return 3;
+    });
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { geolocation: { watchPosition, clearWatch: vi.fn() } }));
+    renderApp('/cases/case-1');
+    await waitFor(() => expect(api.find('PUT', '/police/me/duty')[0]?.body).toEqual({ dutyStatus: 'on_duty', location: { longitude: 85.312, latitude: 27.712, accuracyMeters: 15 } }));
+    expect(await screen.findByText('Sharing location')).toBeInTheDocument();
+  });
+
+  it('never shares for a different officer signing in on the same tab', async () => {
+    sessionStorage.setItem('safealert.police.shareLocation', 'on:someone-else');
+    mockApi(me('police_officer'), { 'GET /police/me/duty': { data: officer() } });
+    const watchPosition = vi.fn();
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { geolocation: { watchPosition, clearWatch: vi.fn() } }));
+    renderApp('/my');
+    expect(await screen.findByRole('button', { name: 'Share my location' })).toBeInTheDocument();
+    expect(watchPosition).not.toHaveBeenCalled();
+  });
+
   it('shows the server’s refusal to go off duty with active cases', async () => {
     mockApi(me('police_officer'), {
       'GET /police/me/duty': { data: officer() },

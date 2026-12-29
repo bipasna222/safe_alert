@@ -4,6 +4,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import type { Me, Permission } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABEL } from '../auth/permissions';
+import { LocationSharingProvider, useSharing } from '../lib/LocationSharing';
 
 const NAV: { to: string; label: string; icon: typeof BarChart3; show: (can: (p: Permission) => boolean, me: Me | null) => boolean }[] = [
   { to: '/', label: 'Dashboard', icon: BarChart3, show: (can) => can('police_dashboard:read') },
@@ -14,7 +15,18 @@ const NAV: { to: string; label: string; icon: typeof BarChart3; show: (can: (p: 
   { to: '/audit', label: 'Audit log', icon: ScrollText, show: (can) => can('audit:read') },
 ];
 
+/** Always-visible reminder for an officer that their position is being shared. */
+function SharingIndicator() {
+  const { state, share } = useSharing();
+  if (!share || state !== 'sharing') return null;
+  return <p role="status" className="mx-3 mb-3 flex items-center gap-2 rounded-md bg-emerald-600/20 px-3 py-2 text-xs text-emerald-100"><span className="size-2 animate-pulse rounded-full bg-emerald-400" aria-hidden /> Sharing location</p>;
+}
+
 export function Layout() {
+  return <LocationSharingProvider><Shell /></LocationSharingProvider>;
+}
+
+function Shell() {
   const { user, logout, can } = useAuth();
   const [open, setOpen] = useState(false);
   return (
@@ -36,7 +48,8 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto border-t border-white/10 p-4 text-sm text-navy-100">
+        <div className="mt-auto"><SharingIndicator /></div>
+        <div className="border-t border-white/10 p-4 text-sm text-navy-100">
           <p className="font-medium text-white">{user?.displayName}</p>
           <p className="text-xs">{ROLE_LABEL[user?.role ?? ''] ?? user?.role}</p>
           <button type="button" onClick={() => void logout()} className="mt-3 inline-flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-white/10"><LogOut className="size-4" /> Sign out</button>

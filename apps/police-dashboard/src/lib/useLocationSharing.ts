@@ -41,7 +41,8 @@ export function useLocationSharing(enabled: boolean, send: (p: { longitude: numb
       return;
     }
     setState('requesting');
-    const id = navigator.geolocation.watchPosition(
+    const geo = navigator.geolocation;
+    const id = geo.watchPosition(
       (pos) => {
         setState('sharing');
         setAccuracy(pos.coords.accuracy);
@@ -65,7 +66,7 @@ export function useLocationSharing(enabled: boolean, send: (p: { longitude: numb
       void sendRef.current({ longitude: prev.point[0], latitude: prev.point[1] }).then(() => setLastSentAt(Date.now())).catch(() => setState('error'));
     }, HEARTBEAT_MS / 4);
     return () => {
-      navigator.geolocation.clearWatch(id);
+      geo.clearWatch(id);
       clearInterval(heartbeat);
     };
   }, [enabled]);
